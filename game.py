@@ -39,7 +39,7 @@ class Game:
                 break
             
             notation = input(f"\nNext Move ({self.current_player.color}) {check_symbol} :: ")
-            if self.parse_move(notation):
+            if self.process_move(notation):
                 time.sleep(0.25)
                 self.board.print_board(self.graveyard, self.player1, self.player2)
                 self.current_player = self.player1 if self.player1 != self.current_player else self.player2
@@ -49,14 +49,12 @@ class Game:
     def process_move(self, notation):
         # Tokenizes, parses, and applies the move
         token_move = self.tokenize(notation)
-        if token_move():
+        if token_move:
             move = self.parse_move(token_move)
-            if self.apply_move(move):
-                return True
-            else:
-                return False
-        else:
-            return False
+            if move:
+                if self.apply_move(move):
+                    return True
+        return False
 
     def tokenize(self, notation): 
         # Takes a SAN notation and returns TokenMove object found in move.py
@@ -79,11 +77,11 @@ class Game:
                 return None
 
     def parse_move(self, tm):
-        names = {"N": "Knight", "Q": "Queen", "K": "King", "B": "Bishop", "R": "Rook"} 
-        piece = names[tm.piece]
+        names = {"N": "Knight", "Q": "Queen", "K": "King", "B": "Bishop", "R": "Rook", "P": "Pawn"} 
         destination = tm.destination
-        if piece is None: # Pawn movement
-            tm.piece = "Pawn"
+        if tm.piece is None: # Pawn movement
+            tm.piece = "P"
+        piece = names[tm.piece]
         if destination is None: # Invalid or Castle Movement
             if tm.castle != None:
                 return tm.castle
@@ -92,7 +90,7 @@ class Game:
         target = self.board.get_tile(destination[0], int(destination[1]))
         legal_moves = self.generate_legal_moves(self.current_player.color)
         matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target]
-        if len(matches != 1):
+        if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
         return matches[0]
        
