@@ -77,23 +77,24 @@ class Game:
                                  capture = m_dict["capture"], promotion= m_dict["promotion"], check = m_dict["check"])
             else:
                 return None
-    def parse_move(self, tm):
-        name = tm.piece
 
-    def old_parse_move(self, notation, legal_moves=None):
-        name, square = self.tokenize(notation) # ("Pawn", "e4") / ("Knight", "f3")
-        if name is None or square is None:
-            return False
-        target = self.board.get_tile(square[0], int(square[1:]))
-        if target is None:
-            return False
-        if legal_moves is None:
-            legal_moves = self.generate_legal_moves(self.current_player.color)
-        matches = [m for m in legal_moves if m.piece.name == name and m.destination is target]
-        if len(matches) != 1:
-            return False # 0 = illegal, >1 = ambigious notation
-        self.apply_move(matches[0])
-        return True
+    def parse_move(self, tm):
+        names = {"N": "Knight", "Q": "Queen", "K": "King", "B": "Bishop", "R": "Rook"} 
+        piece = names[tm.piece]
+        destination = tm.destination
+        if piece is None: # Pawn movement
+            tm.piece = "Pawn"
+        if destination is None: # Invalid or Castle Movement
+            if tm.castle != None:
+                return tm.castle
+            else:
+                return None
+        target = self.board.get_tile(destination[0], int(destination[1]))
+        legal_moves = self.generate_legal_moves(self.current_player.color)
+        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target]
+        if len(matches != 1):
+            return None # 0 = illegal, >1 = ambigious notation
+        return matches[0]
        
     def move_piece(self, standing_tile, target_tile): # A deprecated function for moving a piece
         #print(f"Moving from {standing_tile.file}{standing_tile.rank} to {target_tile.file}{target_tile.rank}")
