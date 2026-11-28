@@ -41,5 +41,14 @@ class Castle(Move):
         self.rook_destination = rook_destination
 
 
-
+class TokenMove: # Used for Tokenization info transfer
+    def __init__(self, piece, destination, origin_file=None, origin_rank=None, capture=None, castle=None, promotion=None, check=None):
+        self.piece = piece
+        self.destination = destination
+        self.origin_file = origin_file
+        self.origin_rank = origin_rank
+        self.capture = capture
+        self.castle = castle
+        self.promotion = promotion
+        self.check = check
     

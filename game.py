@@ -46,48 +46,41 @@ class Game:
             else:
                 print("Move not available. Please try again.")
 
-    PIECE_LETTERS = {"N": "Knight", "R": "Rook", "B": "Bishop",
-                    "Q": "Queen", "K": "King"}
+    def process_move(self, notation):
+        # Tokenizes, parses, and applies the move
+        token_move = self.tokenize(notation)
+        if token_move():
+            move = self.parse_move(token_move)
+            if self.apply_move(move):
+                return True
+            else:
+                return False
+        else:
+            return False
+
     def tokenize(self, notation): 
-        # Takes a SAN notation and returns piece and destination
+        # Takes a SAN notation and returns TokenMove object found in move.py
         castling = r"(?P<queenside>0-0-0|O-O-O)|(?P<kingside>0-0|O-O)"
-        m = re.fullmatch(castling, notation)
-        if m.lastgroup == "queenside":
-            pass
-            #castle()
-        elif m.lastgroup == "kingside":
-            pass
-            #castle()
-
-
-    def old_tokenize(self, notation):
-        piece = None
-        tile = None
-        if notation[0] in self.PIECE_LETTERS.keys(): # High piece movement
-            piece = self.PIECE_LETTERS[notation[0]]
-            if notation[1] == "x":
-                tile = notation[2] + notation[3]
-                target = self.board.get_tile(tile[0], int(tile[1:]))
-                if target.piece == None:
-                    tile = None
+        move = r"(?P<piece>[KNRBQ])?(?P<origin_file>[a-h])?(?P<origin_rank>[1-8])?(?P<capture>x)?(?P<tile>[a-h][1-8])(?:=(?P<promotion>[NRBQ]))?(?P<check>[+#])?"
+        c = re.fullmatch(castling, notation)
+        if c != None:
+            if c.lastgroup == "queenside":
+                return TokenMove(piece="K", destination=None, castle="queenside")
+            elif c.lastgroup == "kingside":
+                return TokenMove(piece="K", destination=None, castle="kingside")
+        else:
+            m = re.fullmatch(move, notation)
+            if m:
+                m_dict = m.groupdict()
+                return TokenMove(piece=m_dict["piece"], destination=m_dict["tile"], 
+                                 origin_file = m_dict["origin_file"], origin_rank = m_dict["origin_rank"],
+                                 capture = m_dict["capture"], promotion= m_dict["promotion"], check = m_dict["check"])
             else:
-                tile = notation[1] + notation[2]
+                return None
+    def parse_move(self, tm):
+        name = tm.piece
 
-        elif notation[0].lower() == "o" or notation[0] == "0": # Castle
-            print("Castle not implemented.")
-        else: # Pawn movement
-            piece = "Pawn"
-            if notation[0] == "x":
-                tile = notation[1] + notation[2]
-                target = self.board.get_tile(tile[0], int(tile[1:]))
-                if target.piece == None:
-                    tile = None
-            else:
-                tile = notation[0] + notation[1]
-
-        return (piece, tile)
-        
-    def parse_move(self, notation, legal_moves=None):
+    def old_parse_move(self, notation, legal_moves=None):
         name, square = self.tokenize(notation) # ("Pawn", "e4") / ("Knight", "f3")
         if name is None or square is None:
             return False
