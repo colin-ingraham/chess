@@ -2,6 +2,7 @@ from board import Board
 from piece import *
 from move import *
 import time
+import re
 
 class Game:
     def __init__(self, player1, player2):
@@ -15,10 +16,11 @@ class Game:
         self.blacks = []
         self.graveyard = []
         self.setup_pieces()
+
+
+    def start_game(self):
         self.board.print_board(self.graveyard, self.player1, self.player2)
         self.game_loop()
-
-
 
     def game_loop(self):
         while not self.game_over:
@@ -46,8 +48,19 @@ class Game:
 
     PIECE_LETTERS = {"N": "Knight", "R": "Rook", "B": "Bishop",
                     "Q": "Queen", "K": "King"}
+    def tokenize(self, notation): 
+        # Takes a SAN notation and returns piece and destination
+        castling = r"(?P<queenside>0-0-0|O-O-O)|(?P<kingside>0-0|O-O)"
+        m = re.fullmatch(castling, notation)
+        if m.lastgroup == "queenside":
+            pass
+            #castle()
+        elif m.lastgroup == "kingside":
+            pass
+            #castle()
 
-    def tokenize(self, notation):
+
+    def old_tokenize(self, notation):
         piece = None
         tile = None
         if notation[0] in self.PIECE_LETTERS.keys(): # High piece movement
@@ -118,7 +131,7 @@ class Game:
         return move
     
     def undo_move(self, move):
-        """ This function reverts the movement previously made with the move_piece function"""
+        """ This function reverts the movement previously made with the apply_move function"""
 
         move.origin.add_piece(move.piece)
         move.piece.tile = move.origin
