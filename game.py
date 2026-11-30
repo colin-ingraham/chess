@@ -51,7 +51,11 @@ class Game:
         token_move = self.tokenize(notation)
         if token_move:
             move = self.parse_move(token_move)
-            if move:
+            if move == "kingside":
+                self.castle("kingside")
+            elif move == "queenside":
+                self.castle("queenside")
+            elif move:
                 if self.apply_move(move):
                     return True
         return False
@@ -88,10 +92,13 @@ class Game:
             else:
                 return None
         target = self.board.get_tile(destination[0], int(destination[1]))
+        origin = self.board_get_tile(tm.origin_file, int(tm.origin_rank))
         legal_moves = self.generate_legal_moves(self.current_player.color)
-        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target]
+        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target and m.origin is origin]
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
+        if tm.promotion != None:
+            matches[0].promotion_type = tm.promotion
         return matches[0]
        
     def move_piece(self, standing_tile, target_tile): # A deprecated function for moving a piece
@@ -121,6 +128,14 @@ class Game:
         move.destination.add_piece(move.piece)
         move.piece.update_position(move.destination)
         return move
+
+    def castle(self, side): # Called in replacement of apply_move to castle
+        # Must check no pieces between and that King has no previous moves
+        
+        # On Kingside, moves King to G file and Rook to F file
+
+        # On Queenside, moves King to C file and Rook to D file
+        pass
     
     def undo_move(self, move):
         """ This function reverts the movement previously made with the apply_move function"""
