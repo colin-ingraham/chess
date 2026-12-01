@@ -52,9 +52,9 @@ class Game:
         if token_move:
             move = self.parse_move(token_move)
             if move == "kingside":
-                self.castle("kingside")
+                return self.castle("kingside")
             elif move == "queenside":
-                self.castle("queenside")
+                return self.castle("queenside")
             elif move:
                 if self.apply_move(move):
                     return True
@@ -92,12 +92,10 @@ class Game:
             else:
                 return None
         target = self.board.get_tile(destination[0], int(destination[1]))
-        if tm.origin_file and tm.origin_rank:
-            origin = self.board.get_tile(tm.origin_file, int(tm.origin_rank))
-        else:
-            origin = None
         legal_moves = self.generate_legal_moves(self.current_player.color)
-        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target and m.origin is origin if origin != None]
+        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target 
+                   and (m.origin.file is tm.origin_file or tm.origin_file == None) 
+                   and (m.origin.rank is tm.origin_rank or tm.origin_rank == None)]
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
         if tm.promotion != None:
@@ -155,14 +153,19 @@ class Game:
             king_destination = self.board.get_tile("c", rank)
             rook_tile = self.board.get_tile("a", rank)
             rook_destination = self.board.get_tile("d", rank)
-            between = king_destination, rook_destination, self.board.get_tile("b", rank)
+            between = [king_destination, rook_destination, self.board.get_tile("b", rank)]
+        passthrough = [king_tile, king_destination, rook_destination]
 
+        # Check 0 - King and Rook are proper pieces
+        if king_tile.piece.name != "King" or king_tile.piece.color != self.current_player.color or rook_tile.piece.name != "Rook" or rook_tile.piece.color != self.current_player.color:
+            return False
+        
         # Check 1 - King has not previously moved
-        if len(king_tile.piece.moves) != 0:
+        if len(king_tile.piece.past_tiles) != 1:
             return False
 
         # Check 2 - Rook has not previously moved
-        if len(rook_tile.piece.moves) != 0:
+        if len(rook_tile.piece.past_tiles) != 1:
             return False
 
         # Check 3 - No Pieces between King & Rook
@@ -171,8 +174,9 @@ class Game:
                 return False
 
         # Check 4 - King is not threatened
-        if self.is_attacked(king_destination, self.enemy_color()):
-            return False
+        for t in passthrough:
+            if self.is_attacked(t, self.enemy_color(self.current_player.color)):
+                return False
 
         # Apply move
         castle = Castle(king_tile.piece, king_tile, king_destination, CASTLE, rook_tile, rook_destination, rook_tile.piece)
@@ -196,6 +200,7 @@ class Game:
             move.rook_origin.add_piece(move.rook_piece)
             move.rook_piece.tile = move.rook_origin
             move.rook_piece.past_tiles.pop()
+            move.rook_destination.add_piece(None)
 
     
     def destroy_piece(self, piece):
