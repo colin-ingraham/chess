@@ -92,9 +92,12 @@ class Game:
             else:
                 return None
         target = self.board.get_tile(destination[0], int(destination[1]))
-        origin = self.board_get_tile(tm.origin_file, int(tm.origin_rank))
+        if tm.origin_file and tm.origin_rank:
+            origin = self.board.get_tile(tm.origin_file, int(tm.origin_rank))
+        else:
+            origin = None
         legal_moves = self.generate_legal_moves(self.current_player.color)
-        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target and m.origin is origin]
+        matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target and m.origin is origin if origin != None]
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
         if tm.promotion != None:
@@ -127,15 +130,56 @@ class Game:
             self.destroy_piece(move.captured)
         move.destination.add_piece(move.piece)
         move.piece.update_position(move.destination)
+        if move.kind == CASTLE:
+            move.rook_origin.remove_piece()
+            move.rook_destination.add_piece(move.rook_piece)
+            move.rook_piece.update_position(move.rook_destination)
+
         return move
 
-    def castle(self, side): # Called in replacement of apply_move to castle
-        # Must check no pieces between and that King has no previous moves
-        
-        # On Kingside, moves King to G file and Rook to F file
+    def castle(self, side): # Called whenever user Castles. Returns true when it succeeds
+        # Must check no pieces between and that King & Rook has no previous moves And that King does not move to a threatened square
 
-        # On Queenside, moves King to C file and Rook to D file
-        pass
+        if self.current_player.color == "Black":
+            rank = 8
+        else:
+            rank = 1
+
+        king_tile = self.board.get_tile("e", rank)
+        if side == "kingside":
+            king_destination = self.board.get_tile("g", rank)
+            rook_tile = self.board.get_tile("h", rank)
+            rook_destination = self.board.get_tile("f", rank)
+            between = [king_destination, rook_destination]
+        else:
+            king_destination = self.board.get_tile("c", rank)
+            rook_tile = self.board.get_tile("a", rank)
+            rook_destination = self.board.get_tile("d", rank)
+            between = king_destination, rook_destination, self.board.get_tile("b", rank)
+
+        # Check 1 - King has not previously moved
+        if len(king_tile.piece.moves) != 0:
+            return False
+
+        # Check 2 - Rook has not previously moved
+        if len(rook_tile.piece.moves) != 0:
+            return False
+
+        # Check 3 - No Pieces between King & Rook
+        for b in between:
+            if b.piece != None:
+                return False
+
+        # Check 4 - King is not threatened
+        if self.is_attacked(king_destination, self.enemy_color()):
+            return False
+
+        # Apply move
+        castle = Castle(king_tile.piece, king_tile, king_destination, CASTLE, rook_tile, rook_destination, rook_tile.piece)
+        if self.apply_move(castle):
+            return True
+        else:
+            return False
     
     def undo_move(self, move):
         """ This function reverts the movement previously made with the apply_move function"""
@@ -148,6 +192,10 @@ class Game:
             move.captured.tile = move.destination
             self.pieces.insert(move.captured_index, move.captured)
             self.graveyard.remove(move.captured)
+        if move.kind == CASTLE:
+            move.rook_origin.add_piece(move.rook_piece)
+            move.rook_piece.tile = move.rook_origin
+            move.rook_piece.past_tiles.pop()
 
     
     def destroy_piece(self, piece):

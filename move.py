@@ -35,10 +35,11 @@ class Move:
 
 
 class Castle(Move):
-    def __init__(self, piece, origin, destination, kind, rook_origin, rook_destination):
+    def __init__(self, piece, origin, destination, kind, rook_origin, rook_destination, rook_piece):
         super().__init__(piece, origin, destination, kind)
         self.rook_origin = rook_origin
         self.rook_destination = rook_destination
+        self.rook_piece = rook_piece
 
 
 class TokenMove: # Used for Tokenization info transfer
