@@ -10,6 +10,7 @@ from tests.helpers import (
     BLACK,
     WHITE,
     ChessTestCase,
+    move,
     position,
     square_name,
     standard_game,
@@ -70,17 +71,14 @@ class GetTileTest(ChessTestCase):
             self.board.get_tile("h", 8).color, self.board.get_tile("a", 1).color
         )
 
-    @unittest.expectedFailure
     def test_tile_colours_follow_the_light_square_on_the_right_convention(self):
-        """KNOWN BUG: ``Tile.color`` is inverted.
-
-        In chess a1 is a dark square and h1 is light.  ``Board.__init__`` flips
-        the toggle before placing a8, so the whole board comes out reversed
-        (a1 -> "White", h1 -> "Black").  Nothing reads ``Tile.color`` today, so
-        the bug is latent, but it will surface as soon as squares are rendered.
-        """
+        """a1 and h8 are dark; h1 and a8 are light; each queen starts on her colour."""
         self.assertEqual(self.board.get_tile("a", 1).color, BLACK)
         self.assertEqual(self.board.get_tile("h", 1).color, WHITE)
+        self.assertEqual(self.board.get_tile("a", 8).color, WHITE)
+        self.assertEqual(self.board.get_tile("h", 8).color, BLACK)
+        self.assertEqual(self.board.get_tile("d", 1).color, WHITE)
+        self.assertEqual(self.board.get_tile("d", 8).color, BLACK)
 
 
 class FindTileTest(ChessTestCase):
@@ -176,14 +174,7 @@ class GraveyardTest(ChessTestCase):
         self.assertEqual(diff, 0)
         self.assertEqual(winning, "None")
 
-    @unittest.expectedFailure
     def test_rook_is_worth_five_points(self):
-        """KNOWN BUG: ``calculate_diff`` scores a rook as 6 instead of 5.
-
-        With the current table a rook plus a bishop (6 + 3) outweigh a queen
-        (9), so the material readout beside the board misreports common
-        endgames.
-        """
         diff, _ = self.board.calculate_diff([Rook(WHITE, self.tile)], [])
         self.assertEqual(diff, 5)
 
@@ -206,7 +197,7 @@ class PrintBoardTest(ChessTestCase):
 
     def test_printing_shows_captured_material_for_both_players(self):
         game = position("Ke1 Ra1", "Ke8 a7")
-        game.move_piece(game.board.get_tile("a", 1), game.board.get_tile("a", 7))
+        move(game, "a1", "a7")
         output = self.render(game)
 
         self.assertIn(game.player1.name, output)

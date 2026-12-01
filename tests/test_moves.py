@@ -1,16 +1,18 @@
-"""Applying and reverting moves: ``move_piece``, ``undo_move``, ``destroy_piece``.
+"""Applying and reverting moves: ``apply_move``, ``undo_move``, ``destroy_piece``.
 
-``has_any_legal_move`` explores the whole move tree by making and unmaking
-moves, so undo has to restore the board *exactly* - including the order of
-``Game.pieces``, which is what ``t_index`` in the move record is for.
+``generate_legal_moves`` tries every candidate by making and unmaking it, so
+undo has to restore the board *exactly* - including the order of
+``Game.pieces``, which is what ``Move.captured_index`` is for.
 """
 
 import unittest
 
+from move import CAPTURE, QUIET
 from tests.helpers import (
     BLACK,
     WHITE,
     ChessTestCase,
+    board_snapshot,
     move,
     piece_at,
     position,
@@ -19,7 +21,7 @@ from tests.helpers import (
 )
 
 
-class MovePieceTest(ChessTestCase):
+class ApplyMoveTest(ChessTestCase):
     def test_quiet_move_updates_both_tiles_and_the_piece(self):
         game = position("Ke1 Ra1", "Ke8")
         rook = piece_at(game, "a1")
@@ -61,30 +63,35 @@ class MovePieceTest(ChessTestCase):
         game = position("Ke1 Ra1", "Ke8 Ra8")
         victim = piece_at(game, "a8")
         capturer = piece_at(game, "a1")
+        victim_index = game.pieces.index(victim)
         record = move(game, "a1", "a8")
 
-        self.assertIs(record["piece"], capturer)
-        self.assertIs(record["t_piece"], victim)
-        self.assertIs(record["st"], square_tile(game, "a1"))
-        self.assertIs(record["tt"], square_tile(game, "a8"))
-        self.assertIsNotNone(record["t_index"])
+        self.assertIs(record.piece, capturer)
+        self.assertIs(record.captured, victim)
+        self.assertIs(record.origin, square_tile(game, "a1"))
+        self.assertIs(record.destination, square_tile(game, "a8"))
+        self.assertIs(record.captured_tile, square_tile(game, "a8"))
+        self.assertEqual(record.captured_index, victim_index)
+
+    def test_apply_move_upgrades_a_move_onto_an_enemy_to_a_capture(self):
+        """``move()`` builds the record as QUIET; ``apply_move`` notices the victim."""
+        game = position("Ke1 Ra1", "Ke8 Ra8")
+        record = move(game, "a1", "a8")
+        self.assertEqual(record.kind, CAPTURE)
 
     def test_quiet_move_record_has_no_victim(self):
         game = position("Ke1 Ra1", "Ke8")
         record = move(game, "a1", "a5")
 
-        self.assertIsNone(record["t_piece"])
-        self.assertIsNone(record["t_index"])
+        self.assertEqual(record.kind, QUIET)
+        self.assertIsNone(record.captured)
+        self.assertIsNone(record.captured_index)
 
 
 class UndoMoveTest(ChessTestCase):
     def snapshot(self, game):
         return {
-            "squares": {
-                f"{tile.file}{tile.rank}": tile.piece
-                for row in game.board.board
-                for tile in row
-            },
+            "squares": board_snapshot(game),
             "pieces": list(game.pieces),
             "graveyard": list(game.graveyard),
             "tiles": {piece: piece.tile for piece in game.pieces},
@@ -107,7 +114,7 @@ class UndoMoveTest(ChessTestCase):
         self.assertRestored(game, before)
 
     def test_undo_puts_the_captured_piece_back_at_its_old_index(self):
-        """``t_index`` exists so the piece list keeps a stable order."""
+        """``captured_index`` exists so the piece list keeps a stable order."""
         game = position("Ke1 Ra1", "Ke8 Ra8 Nb8 Bc8")
         victim = piece_at(game, "b8")
         index_before = game.pieces.index(victim)
@@ -143,6 +150,32 @@ class UndoMoveTest(ChessTestCase):
         game.undo_move(first)
 
         self.assertRestored(game, before)
+
+
+class MovePieceTest(ChessTestCase):
+    """``move_piece`` is deprecated in favour of ``apply_move`` but still used by
+    callers that move by tile, so it must keep producing an undoable record."""
+
+    def test_move_piece_moves_and_captures(self):
+        game = position("Ke1 Ra1", "Ke8 Ra8")
+        victim = piece_at(game, "a8")
+        record = game.move_piece(square_tile(game, "a1"), square_tile(game, "a8"))
+
+        self.assertEqual(record.kind, CAPTURE)
+        self.assertIs(record.captured, victim)
+        self.assertOccupied(game, "a8", "Rook", WHITE)
+        self.assertEqual(game.graveyard, [victim])
+
+    def test_move_piece_record_can_be_undone(self):
+        game = position("Ke1 Ra1", "Ke8 Ra8")
+        before = board_snapshot(game)
+        pieces_before = list(game.pieces)
+
+        game.undo_move(game.move_piece(square_tile(game, "a1"), square_tile(game, "a8")))
+
+        self.assertEqual(board_snapshot(game), before)
+        self.assertEqual(game.pieces, pieces_before)
+        self.assertEqual(game.graveyard, [])
 
 
 class DestroyPieceTest(ChessTestCase):

@@ -2,7 +2,20 @@
 
 import unittest
 
-from tests.helpers import BLACK, WHITE, ChessTestCase, position, square_tile
+from tests.helpers import (
+    BLACK,
+    WHITE,
+    ChessTestCase,
+    piece_at,
+    position,
+    square_name,
+    square_tile,
+)
+
+
+def attacked_by(game, square):
+    """Square names the piece on ``square`` attacks."""
+    return {square_name(t) for t in piece_at(game, square).attacked_tiles(game.board)}
 
 
 class IsInCheckTest(ChessTestCase):
@@ -83,6 +96,38 @@ class IsAttackedTest(ChessTestCase):
         game = position("Ke1 Ra1 Bd1", "Ke8")
         self.assertTrue(game.is_attacked(square_tile(game, "c1"), WHITE))
         self.assertFalse(game.is_attacked(square_tile(game, "e1"), WHITE))
+
+    def test_pawns_attack_empty_forward_diagonals(self):
+        game = position("Ka1 e4", "Kh8")
+        self.assertTrue(game.is_attacked(square_tile(game, "d5"), WHITE))
+        self.assertTrue(game.is_attacked(square_tile(game, "f5"), WHITE))
+
+    def test_a_pawns_push_squares_are_not_attacked(self):
+        game = position("Ka1 e2", "Kh8")
+        self.assertFalse(game.is_attacked(square_tile(game, "e3"), WHITE))
+        self.assertFalse(game.is_attacked(square_tile(game, "e4"), WHITE))
+
+    def test_black_pawns_attack_downwards(self):
+        game = position("Ka1", "Kh8 e5")
+        self.assertTrue(game.is_attacked(square_tile(game, "d4"), BLACK))
+        self.assertTrue(game.is_attacked(square_tile(game, "f4"), BLACK))
+        self.assertFalse(game.is_attacked(square_tile(game, "d6"), BLACK))
+
+    def test_pawns_defend_their_own_pieces(self):
+        """The king may not take a piece a pawn is guarding."""
+        game = position("Ke4", "Kh8 Nd5 c6")
+        self.assertTrue(game.is_attacked(square_tile(game, "d5"), BLACK))
+        king_moves = {
+            square_name(m.destination)
+            for m in game.generate_legal_moves(WHITE)
+            if m.piece.name == "King"
+        }
+        self.assertNotIn("d5", king_moves)
+
+    def test_edge_pawns_attack_one_square(self):
+        game = position("Ka1 a4 h4", "Kh8")
+        self.assertEqual(attacked_by(game, "a4"), {"b5"})
+        self.assertEqual(attacked_by(game, "h4"), {"g5"})
 
     def test_knight_attacks_ignore_occupancy_in_between(self):
         game = position("Ke1 Nb1 a2 b2 c2 d2", "Ke8")

@@ -1,13 +1,22 @@
 """Checkmate, stalemate, and the three ways out of a check.
 
 ``Game`` has no single "is checkmate" call: the game loop derives it from
-``is_in_check`` plus ``has_any_legal_move``.  These tests exercise that pair
+``is_in_check`` plus ``generate_legal_moves`` (an empty list means no move).  These tests exercise that pair
 directly through the ``assertCheckmate`` / ``assertStalemate`` helpers.
 """
 
 import unittest
 
-from tests.helpers import BLACK, WHITE, ChessTestCase, play, position, standard_game
+from tests.helpers import (
+    BLACK,
+    WHITE,
+    ChessTestCase,
+    board_snapshot,
+    has_legal_move,
+    play,
+    position,
+    standard_game,
+)
 
 
 class CheckmateTest(ChessTestCase):
@@ -94,7 +103,7 @@ class EscapingCheckTest(ChessTestCase):
 
     def test_interposing_on_e7_actually_clears_the_check(self):
         game = position("Ka1 Re1", "Ke8 Rd8 Rf8 Nd5 d7 f7", turn=BLACK)
-        game.move_piece(game.board.get_tile("d", 5), game.board.get_tile("e", 7))
+        play(game, "Ne7")
         self.assertFalse(game.is_in_check(BLACK))
 
     def test_blocking_piece_removed_turns_the_same_check_into_mate(self):
@@ -132,25 +141,16 @@ class StalemateTest(ChessTestCase):
 
 
 class LegalMoveSearchTest(ChessTestCase):
-    """``has_any_legal_move`` must leave the board exactly as it found it."""
+    """``generate_legal_moves`` must leave the board exactly as it found it."""
 
     def test_search_restores_the_position(self):
         game = position("Kg1 Ra8 f2 g2 h2", "Kg8 f7 g7 h7", turn=BLACK)
-        before = {
-            f"{tile.file}{tile.rank}": tile.piece
-            for row in game.board.board
-            for tile in row
-        }
+        before = board_snapshot(game)
         pieces_before = list(game.pieces)
 
-        game.has_any_legal_move(BLACK)
+        game.generate_legal_moves(BLACK)
 
-        after = {
-            f"{tile.file}{tile.rank}": tile.piece
-            for row in game.board.board
-            for tile in row
-        }
-        self.assertEqual(before, after, "the mate search left the board disturbed")
+        self.assertEqual(before, board_snapshot(game), "the mate search left the board disturbed")
         self.assertEqual(pieces_before, game.pieces)
         self.assertEqual(game.graveyard, [])
 
@@ -158,15 +158,31 @@ class LegalMoveSearchTest(ChessTestCase):
         game = position("Kg1 Ra8 f2 g2 h2", "Kg8 f7 g7 h7", turn=BLACK)
         history = {piece: len(piece.past_tiles) for piece in game.pieces}
 
-        game.has_any_legal_move(BLACK)
+        game.generate_legal_moves(BLACK)
 
         for piece, length in history.items():
             self.assertEqual(len(piece.past_tiles), length)
 
     def test_a_side_with_only_a_trapped_king_reports_no_moves(self):
         game = position("Kf7 Qg6", "Kh8", turn=BLACK)
-        self.assertFalse(game.has_any_legal_move(BLACK))
-        self.assertTrue(game.has_any_legal_move(WHITE))
+        self.assertEqual(game.generate_legal_moves(BLACK), [])
+        self.assertTrue(has_legal_move(game, WHITE))
+
+    def test_search_with_captures_restores_the_graveyard_and_piece_order(self):
+        """Candidate captures send pieces to the graveyard and must bring them back."""
+        game = position("Ke1 Qd4", "Ke8 Rd7 Nd5 Bb6", turn=WHITE)
+        pieces_before = list(game.pieces)
+
+        game.generate_legal_moves(WHITE)
+
+        self.assertEqual(game.pieces, pieces_before)
+        self.assertEqual(game.graveyard, [])
+
+    def test_legal_moves_exclude_pinned_piece_moves(self):
+        """The knight on e2 is pinned by the rook on e8 and contributes nothing."""
+        game = position("Ke1 Ne2", "Kh8 Re8")
+        movers = {m.piece.name for m in game.generate_legal_moves(WHITE)}
+        self.assertEqual(movers, {"King"})
 
 
 if __name__ == "__main__":

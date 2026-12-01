@@ -62,13 +62,14 @@ class Game:
 
     def tokenize(self, notation): 
         # Takes a SAN notation and returns TokenMove object found in move.py
-        castling = r"(?P<queenside>0-0-0|O-O-O)|(?P<kingside>0-0|O-O)"
+        castling = r"((?P<queenside>0-0-0|O-O-O)|(?P<kingside>0-0|O-O))(?P<check>[+#])?"
         move = r"(?P<piece>[KNRBQ])?(?P<origin_file>[a-h])?(?P<origin_rank>[1-8])?(?P<capture>x)?(?P<tile>[a-h][1-8])(?:=(?P<promotion>[NRBQ]))?(?P<check>[+#])?"
         c = re.fullmatch(castling, notation)
-        if c != None:
-            if c.lastgroup == "queenside":
+        if c:
+            c_dict = c.groupdict()
+            if c_dict["queenside"] == "queenside":
                 return TokenMove(piece="K", destination=None, castle="queenside")
-            elif c.lastgroup == "kingside":
+            elif c_dict["kingside"] == "kingside":
                 return TokenMove(piece="K", destination=None, castle="kingside")
         else:
             m = re.fullmatch(move, notation)
@@ -94,8 +95,8 @@ class Game:
         target = self.board.get_tile(destination[0], int(destination[1]))
         legal_moves = self.generate_legal_moves(self.current_player.color)
         matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target 
-                   and (m.origin.file is tm.origin_file or tm.origin_file == None) 
-                   and (m.origin.rank is tm.origin_rank or tm.origin_rank == None)]
+                   and (tm.origin_file == None or m.origin.file == tm.origin_file) 
+                   and (tm.origin_rank == None or m.origin.rank == int(tm.origin_rank))]
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
         if tm.promotion != None:
@@ -156,8 +157,9 @@ class Game:
             between = [king_destination, rook_destination, self.board.get_tile("b", rank)]
         passthrough = [king_tile, king_destination, rook_destination]
 
+        
         # Check 0 - King and Rook are proper pieces
-        if king_tile.piece.name != "King" or king_tile.piece.color != self.current_player.color or rook_tile.piece.name != "Rook" or rook_tile.piece.color != self.current_player.color:
+        if king_tile.piece is None or king_tile.piece.name != "King" or king_tile.piece.color != self.current_player.color or rook_tile.piece is None or rook_tile.piece.name != "Rook" or rook_tile.piece.color != self.current_player.color:
             return False
         
         # Check 1 - King has not previously moved
@@ -214,7 +216,7 @@ class Game:
         """ This function determines if a given tile is being attacked by a specific color."""
         for piece in self.pieces:
             if piece.color == by_color:
-                if any(m.destination is tile for m in piece.possible_moves(self.board)):
+                if any(t is tile for t in piece.attacked_tiles(self.board)):
                     return True
         return False
 

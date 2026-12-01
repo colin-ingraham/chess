@@ -5,6 +5,16 @@ interactive ``game_loop`` that blocks on ``input()``.  None of that is usable
 from a test, so the helpers here build a ``Game`` instance without running the
 constructor and populate only the state the rules code actually reads:
 ``board``, ``pieces``, ``graveyard``, the two players and ``current_player``.
+
+Moves enter the game in three layers, and the helpers mirror them:
+
+* ``tokenize(notation)`` turns SAN text into a ``TokenMove`` (or ``None``);
+* ``parse_move(token)`` resolves a token to one legal ``Move`` - or to the
+  string ``"kingside"`` / ``"queenside"`` for castling - without touching the
+  board;
+* ``process_move(notation)`` runs both and applies the result.
+
+``play()`` drives ``process_move``; ``move()`` goes straight to ``apply_move``.
 """
 
 import os
@@ -15,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from board import Board
 from game import Game
+from move import QUIET, Move
 from piece import Bishop, King, Knight, Pawn, Queen, Rook
 from player import Player
 
@@ -116,9 +127,9 @@ def square_name(tile):
     return f"{tile.file}{tile.rank}"
 
 
-def squares(tiles):
-    """Normalise a list of tiles into a set of square names for comparison."""
-    return {square_name(tile) for tile in tiles}
+def squares(moves):
+    """Normalise a list of ``Move`` objects into a set of destination names."""
+    return {square_name(m.destination) for m in moves}
 
 
 def moves_from(game, square):
@@ -127,6 +138,18 @@ def moves_from(game, square):
     if piece is None:
         raise AssertionError(f"No piece on {square}")
     return squares(piece.possible_moves(game.board))
+
+
+def legal_moves_from(game, square):
+    """Square names the piece on ``square`` may legally move to (pins applied)."""
+    piece = piece_at(game, square)
+    if piece is None:
+        raise AssertionError(f"No piece on {square}")
+    return squares(m for m in game.generate_legal_moves(piece.color) if m.piece is piece)
+
+
+def has_legal_move(game, color):
+    return len(game.generate_legal_moves(color)) > 0
 
 
 class ChessTestCase(unittest.TestCase):
@@ -147,19 +170,19 @@ class ChessTestCase(unittest.TestCase):
     def assertCheckmate(self, game, color):
         self.assertTrue(game.is_in_check(color), f"{color} is not in check")
         self.assertFalse(
-            game.has_any_legal_move(color), f"{color} still has a legal move"
+            has_legal_move(game, color), f"{color} still has a legal move"
         )
 
     def assertStalemate(self, game, color):
         self.assertFalse(game.is_in_check(color), f"{color} is in check")
         self.assertFalse(
-            game.has_any_legal_move(color), f"{color} still has a legal move"
+            has_legal_move(game, color), f"{color} still has a legal move"
         )
 
     def assertPlayable(self, game, color):
         """In check or not, the side to move can still make some legal move."""
         self.assertTrue(
-            game.has_any_legal_move(color), f"{color} has no legal move available"
+            has_legal_move(game, color), f"{color} has no legal move available"
         )
 
 
@@ -176,16 +199,16 @@ def mark_moved(piece):
 
 
 def play(game, *moves):
-    """Apply a sequence of algebraic moves, alternating players as the loop does.
+    """Apply a sequence of SAN moves through ``process_move``, alternating players
+    as the game loop does.
 
-    Raises ``AssertionError`` if the parser rejects a move, so a test failure
-    points at the move that broke rather than at a later assertion.
+    Raises ``AssertionError`` if a move is rejected, so a test failure points at
+    the move that broke rather than at a later assertion.
     """
-    for move in moves:
-        accepted = game.parse_move(move)
-        if not accepted:
+    for notation in moves:
+        if not game.process_move(notation):
             raise AssertionError(
-                f"parse_move({move!r}) rejected the move for {game.current_player.color}"
+                f"process_move({notation!r}) rejected the move for {game.current_player.color}"
             )
         game.current_player = (
             game.player1 if game.current_player is game.player2 else game.player2
@@ -194,5 +217,16 @@ def play(game, *moves):
 
 
 def move(game, origin, destination):
-    """Apply a raw board move, bypassing notation parsing and legality checks."""
-    return game.move_piece(square_tile(game, origin), square_tile(game, destination))
+    """Apply a raw board move with ``apply_move``, bypassing notation and legality.
+
+    ``apply_move`` works out for itself whether the move is a capture, so the
+    ``Move`` is built as QUIET and the returned record says what really happened.
+    """
+    origin_tile = square_tile(game, origin)
+    record = Move(origin_tile.piece, origin_tile, square_tile(game, destination), QUIET)
+    return game.apply_move(record)
+
+
+def board_snapshot(game):
+    """Which piece stands on every square, keyed by square name."""
+    return {square_name(tile): tile.piece for row in game.board.board for tile in row}

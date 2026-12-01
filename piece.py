@@ -22,6 +22,9 @@ class Piece:
         elif destination.piece.color != self.color:
             moves.append(Move(self, origin, destination, CAPTURE))
 
+    def attacked_tiles(self, board):
+        return [m.destination for m in self.possible_moves(board)]
+
 class Pawn(Piece):
     def __init__(self, color, tile):
         icon = "♟" if color == "White" else "♙"
@@ -49,7 +52,12 @@ class Pawn(Piece):
         if move.destination != None and (move.destination.piece != None and move.destination.piece.color != self.color):
             moves.append(move)
         return moves
-        
+
+    def attacked_tiles(self, board):
+        tiles = [board.find_tile(self.tile, -1, self.direction), 
+                 board.fine_tile(self.tile, 1, self.direction)]
+        return [t for t in tiles if t is not None]
+
 
 
 class Knight(Piece):

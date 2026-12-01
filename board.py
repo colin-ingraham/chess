@@ -4,7 +4,7 @@ class Board:
         file = 'a'
         rank = 9
         y = -1
-        color = 1 # White is 1, Black is 0
+        color = 0 # White is 1, Black is 0
         for i in range(64):
             if i % 8 == 0:
                 y += 1

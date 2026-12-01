@@ -1,12 +1,21 @@
 """Per-piece move generation (``possible_moves``).
 
 These are pseudo-legal moves: pins and checks are not considered here, that
-filtering happens in ``Game.has_any_legal_move`` and ``Game.parse_move``.
+filtering happens in ``Game.generate_legal_moves``.
 """
 
 import unittest
 
-from tests.helpers import BLACK, WHITE, ChessTestCase, mark_moved, piece_at, position
+from move import CAPTURE, DOUBLE_PAWN_PUSH, QUIET
+from tests.helpers import (
+    BLACK,
+    WHITE,
+    ChessTestCase,
+    mark_moved,
+    moves_from,
+    piece_at,
+    position,
+)
 
 
 class RookTest(ChessTestCase):
@@ -52,10 +61,7 @@ class BishopTest(ChessTestCase):
         game = position("Bd4", "")
         light = {"a1", "c3", "e5", "g7", "b2", "d4", "f6", "h8"}
         dark = {"a7", "b6", "c5", "e3", "f2", "g1"}
-        reachable = {
-            f"{tile.file}{tile.rank}"
-            for tile in piece_at(game, "d4").possible_moves(game.board)
-        }
+        reachable = moves_from(game, "d4")
         self.assertTrue(reachable <= (light | dark))
 
 
@@ -70,8 +76,7 @@ class QueenTest(ChessTestCase):
 
     def test_queen_respects_blockers(self):
         game = position("Qd4 d5 c3", "Bf6")
-        moves = piece_at(game, "d4").possible_moves(game.board)
-        names = {f"{tile.file}{tile.rank}" for tile in moves}
+        names = moves_from(game, "d4")
         self.assertNotIn("d5", names)
         self.assertNotIn("d6", names)
         self.assertNotIn("c3", names)
@@ -170,6 +175,47 @@ class PawnTest(ChessTestCase):
         game = position("c4 e4", "d5")
         mark_moved(piece_at(game, "d5"))
         self.assertMovesEqual(game, "d5", "d4 c4 e4")
+
+
+class MoveRecordTest(ChessTestCase):
+    """``possible_moves`` returns ``Move`` objects tagged with what kind of move it is."""
+
+    def kinds(self, game, square):
+        piece = piece_at(game, square)
+        return {
+            f"{m.destination.file}{m.destination.rank}": m.kind
+            for m in piece.possible_moves(game.board)
+        }
+
+    def test_every_move_records_the_piece_and_its_origin(self):
+        game = position("Nd4", "")
+        knight = piece_at(game, "d4")
+        for m in knight.possible_moves(game.board):
+            self.assertIs(m.piece, knight)
+            self.assertIs(m.origin, knight.tile)
+
+    def test_sliding_pieces_tag_quiet_moves_and_captures(self):
+        game = position("Rd4", "Bd6")
+        kinds = self.kinds(game, "d4")
+        self.assertEqual(kinds["d5"], QUIET)
+        self.assertEqual(kinds["d6"], CAPTURE)
+
+    def test_pawn_tags_single_double_and_capture_moves(self):
+        game = position("e2", "d3")
+        kinds = self.kinds(game, "e2")
+        self.assertEqual(kinds, {"e3": QUIET, "e4": DOUBLE_PAWN_PUSH, "d3": CAPTURE})
+
+    def test_moves_compare_equal_by_origin_destination_and_promotion(self):
+        game = position("Nb1", "")
+        first = piece_at(game, "b1").possible_moves(game.board)
+        second = piece_at(game, "b1").possible_moves(game.board)
+        self.assertEqual(set(first), set(second))
+
+    def test_move_repr_names_the_squares(self):
+        game = position("Nb1", "")
+        m = next(m for m in piece_at(game, "b1").possible_moves(game.board)
+                 if m.destination.file == "c")
+        self.assertEqual(repr(m), "<Move Knight b1->c3 QUIET>")
 
 
 class PieceIdentityTest(ChessTestCase):
