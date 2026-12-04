@@ -98,11 +98,12 @@ class ParseMoveTest(ChessTestCase):
         game = standard_game()
         self.assertIsNone(game.parse_move(TokenMove(piece="N", destination=None)))
 
-    def test_promotion_letter_is_attached_to_the_move(self):
+    def test_promotion_letter_selects_the_matching_move(self):
         game = position("Ke1 e7", "Ka8")
         mark_moved(piece_at(game, "e7"))
-        result = self.assertParsesTo(game, "e8=Q", "e7", "e8")
-        self.assertEqual(result.promotion_type, "Q")
+        for letter, name in (("Q", "Queen"), ("R", "Rook"), ("B", "Bishop"), ("N", "Knight")):
+            result = self.assertParsesTo(game, f"e8={letter}", "e7", "e8")
+            self.assertEqual(result.promotion_type, name)
 
 
 class DisambiguationTest(ChessTestCase):

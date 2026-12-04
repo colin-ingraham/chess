@@ -10,6 +10,7 @@ class Board:
                 y += 1
                 rank -= 1
                 file = 'a'
+                color ^= 1
             self.board[y].append(Tile("White" if color == 1 else "Black", file, rank))
             file = chr(ord(file) + 1)
             color ^= 1

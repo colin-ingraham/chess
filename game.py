@@ -67,9 +67,9 @@ class Game:
         c = re.fullmatch(castling, notation)
         if c:
             c_dict = c.groupdict()
-            if c_dict["queenside"] == "queenside":
+            if c_dict["queenside"]:
                 return TokenMove(piece="K", destination=None, castle="queenside")
-            elif c_dict["kingside"] == "kingside":
+            elif c_dict["kingside"]:
                 return TokenMove(piece="K", destination=None, castle="kingside")
         else:
             m = re.fullmatch(move, notation)
@@ -96,11 +96,10 @@ class Game:
         legal_moves = self.generate_legal_moves(self.current_player.color)
         matches = [m for m in legal_moves if m.piece.name == piece and m.destination is target 
                    and (tm.origin_file == None or m.origin.file == tm.origin_file) 
-                   and (tm.origin_rank == None or m.origin.rank == int(tm.origin_rank))]
+                   and (tm.origin_rank == None or m.origin.rank == int(tm.origin_rank))
+                   and (tm.promotion == None or m.promotion_type == names[tm.promotion])]
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
-        if tm.promotion != None:
-            matches[0].promotion_type = tm.promotion
         return matches[0]
        
     def move_piece(self, standing_tile, target_tile): # A deprecated function for moving a piece
@@ -133,7 +132,7 @@ class Game:
             move.rook_origin.remove_piece()
             move.rook_destination.add_piece(move.rook_piece)
             move.rook_piece.update_position(move.rook_destination)
-        if move.promote_type:
+        if move.promotion_type:
             self.promote(move) 
 
         return move
@@ -194,17 +193,18 @@ class Game:
         pawn = move.piece
         p = move.promotion_type
         if p == "Queen":
-            new_piece = Queen(move.destination, self.current_player.color)
+            new_piece = Queen(pawn.color, move.destination)
         if p == "Rook":
-            new_piece = Rook(move.destination, self.current_player.color)
+            new_piece = Rook(pawn.color, move.destination)
         if p == "Bishop":
-            new_piece = Bishop(move.destination, self.current_player.color)
+            new_piece = Bishop(pawn.color, move.destination)
         if p == "Knight":
-            new_piece = Knight(move.destination, self.current_player.color)
+            new_piece = Knight(pawn.color, move.destination)
         move.piece = new_piece
         move.promoted_piece = pawn
+        move.destination.piece = move.piece
 
-        for i in range(self.pieces):
+        for i in range(len(self.pieces)):
             if self.pieces[i] == pawn:
                 self.pieces[i] = new_piece
 
@@ -212,11 +212,11 @@ class Game:
     def undo_move(self, move):
         """ This function reverts the movement previously made with the apply_move function"""
         if move.promoted_piece:
-            for i in range(self.pieces):
+            for i in range(len(self.pieces)):
                 if self.pieces[i] == move.piece:
                     self.pieces[i] = move.promoted_piece
             move.piece = move.promoted_piece
-            
+
         move.origin.add_piece(move.piece)
         move.piece.tile = move.origin
         move.piece.past_tiles.pop()

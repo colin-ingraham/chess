@@ -53,7 +53,7 @@ class Pawn(Piece):
 
         # Capture movements
         destination = board.find_tile(self.tile, -1, (1 * self.direction))
-        if move.destination != None and (move.destination.piece != None and move.destination.piece.color != self.color):
+        if destination != None and (destination.piece != None and destination.piece.color != self.color):
             if self.tile.rank + (1 * self.direction) in [1, 8]: # Piece must be promoted
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Queen"))
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Rook"))
@@ -63,7 +63,7 @@ class Pawn(Piece):
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=CAPTURE))
 
         destination = board.find_tile(self.tile, 1, (1 * self.direction))
-        if move.destination != None and (move.destination.piece != None and move.destination.piece.color != self.color):
+        if destination != None and (destination.piece != None and destination.piece.color != self.color):
             if self.tile.rank + (1 * self.direction) in [1, 8]: # Piece must be promoted
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Queen"))
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Rook"))
@@ -75,7 +75,7 @@ class Pawn(Piece):
 
     def attacked_tiles(self, board):
         tiles = [board.find_tile(self.tile, -1, self.direction), 
-                 board.fine_tile(self.tile, 1, self.direction)]
+                 board.find_tile(self.tile, 1, self.direction)]
         return [t for t in tiles if t is not None]
 
 
