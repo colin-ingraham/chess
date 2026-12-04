@@ -133,6 +133,8 @@ class Game:
             move.rook_origin.remove_piece()
             move.rook_destination.add_piece(move.rook_piece)
             move.rook_piece.update_position(move.rook_destination)
+        if move.promote_type:
+            self.promote(move) 
 
         return move
 
@@ -186,10 +188,35 @@ class Game:
             return True
         else:
             return False
-    
+
+    def promote(self, move):
+        # Replace Pawn with Promotion_Type piece
+        pawn = move.piece
+        p = move.promotion_type
+        if p == "Queen":
+            new_piece = Queen(move.destination, self.current_player.color)
+        if p == "Rook":
+            new_piece = Rook(move.destination, self.current_player.color)
+        if p == "Bishop":
+            new_piece = Bishop(move.destination, self.current_player.color)
+        if p == "Knight":
+            new_piece = Knight(move.destination, self.current_player.color)
+        move.piece = new_piece
+        move.promoted_piece = pawn
+
+        for i in range(self.pieces):
+            if self.pieces[i] == pawn:
+                self.pieces[i] = new_piece
+
+            
     def undo_move(self, move):
         """ This function reverts the movement previously made with the apply_move function"""
-
+        if move.promoted_piece:
+            for i in range(self.pieces):
+                if self.pieces[i] == move.piece:
+                    self.pieces[i] = move.promoted_piece
+            move.piece = move.promoted_piece
+            
         move.origin.add_piece(move.piece)
         move.piece.tile = move.origin
         move.piece.past_tiles.pop()

@@ -4,9 +4,10 @@ DOUBLE_PAWN_PUSH = "DOUBLE_PAWN_PUSH"
 CASTLE = "CASTLE"
 EN_PASSANT = "EN_PASSANT"
 PROMOTION = "PROMOTION"
+P_CAPTURE = "P_CAPTURE" # Promotion + Capture
 
 class Move:
-    def __init__(self, piece, origin, destination, kind, captured=None, captured_index=None, captured_tile=None, promotion_type=None):
+    def __init__(self, piece, origin, destination, kind, captured=None, captured_index=None, captured_tile=None, promotion_type=None, promoted_piece=None):
         self.piece = piece
         self.origin = origin
         self.destination = destination
@@ -15,6 +16,7 @@ class Move:
         self.captured_index = captured_index
         self.captured_tile = captured_tile
         self.promotion_type = promotion_type
+        self.promoted_piece = promoted_piece
 
     def key(self): 
         return (self.origin, self.destination, self.promotion_type)

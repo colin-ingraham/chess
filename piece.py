@@ -7,6 +7,7 @@ class Piece:
         self.past_tiles = [tile]
         self.name = name
 
+
     def update_position(self, tile):
         self.past_tiles.append(self.tile)
         self.tile = tile
@@ -32,25 +33,44 @@ class Pawn(Piece):
         super().__init__(color, icon, tile, "Pawn")
 
     def possible_moves(self, board):
+
         moves = []
         origin = board.get_tile(self.tile.file, self.tile.rank)
         # Generic pawn movements
         if board.get_tile(self.tile.file, self.tile.rank + (1 * self.direction)).piece == None: 
             destination = board.get_tile(self.tile.file, self.tile.rank + (1 * self.direction))
-            move = Move(piece=self, origin=origin, destination=destination, kind=QUIET)
-            moves.append(move)
-            if len(self.past_tiles) == 1 and board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)).piece == None:
-                move = Move(piece=self, origin=origin, destination=board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)), kind="DOUBLE_PAWN_PUSH")
+            if self.tile.rank + (1 * self.direction) in [1, 8]: # Piece must be promoted
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=PROMOTION, promotion_type="Queen"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=PROMOTION, promotion_type="Rook"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=PROMOTION, promotion_type="Knight"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=PROMOTION, promotion_type="Bishop"))
+            else:
+                move = Move(piece=self, origin=origin, destination=destination, kind=QUIET)
                 moves.append(move)
+                if len(self.past_tiles) == 1 and board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)).piece == None:
+                    move = Move(piece=self, origin=origin, destination=board.get_tile(self.tile.file, self.tile.rank + (2 * self.direction)), kind="DOUBLE_PAWN_PUSH")
+                    moves.append(move)
+
         # Capture movements
         destination = board.find_tile(self.tile, -1, (1 * self.direction))
-        move = Move(piece=self, origin=origin, destination=destination, kind=CAPTURE)
         if move.destination != None and (move.destination.piece != None and move.destination.piece.color != self.color):
-            moves.append(move)
+            if self.tile.rank + (1 * self.direction) in [1, 8]: # Piece must be promoted
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Queen"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Rook"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Knight"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Bishop"))
+            else:
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=CAPTURE))
+
         destination = board.find_tile(self.tile, 1, (1 * self.direction))
-        move = Move(piece=self, origin=origin, destination=destination, kind=CAPTURE)
         if move.destination != None and (move.destination.piece != None and move.destination.piece.color != self.color):
-            moves.append(move)
+            if self.tile.rank + (1 * self.direction) in [1, 8]: # Piece must be promoted
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Queen"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Rook"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Knight"))
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Bishop"))
+            else:
+                moves.append(Move(piece=self, origin=origin, destination=destination, kind=CAPTURE))
         return moves
 
     def attacked_tiles(self, board):
