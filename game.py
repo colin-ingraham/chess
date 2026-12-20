@@ -118,11 +118,13 @@ class Game:
 
     def apply_move(self, move): # The preferred method for moving a piece.
         target = move.destination.piece
-        if target is not None:
+        if target is not None and move.kind != EN_PASSANT:
             move.captured = target
             move.captured_index = self.pieces.index(target)
             move.captured_tile = move.destination
             move.kind = CAPTURE
+        if move.kind == EN_PASSANT:
+            move.captured_index = self.pieces.index(move.captured)
         move.origin.remove_piece()
         if move.captured is not None:
             self.destroy_piece(move.captured)
@@ -220,9 +222,9 @@ class Game:
         move.origin.add_piece(move.piece)
         move.piece.tile = move.origin
         move.piece.past_tiles.pop()
-        move.destination.add_piece(move.captured)
+        move.captured_tile.add_piece(move.captured)
         if move.captured != None: 
-            move.captured.tile = move.destination
+            move.captured.tile = move.captured_tile
             self.pieces.insert(move.captured_index, move.captured)
             self.graveyard.remove(move.captured)
         if move.kind == CASTLE:

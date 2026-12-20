@@ -71,6 +71,20 @@ class Pawn(Piece):
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=P_CAPTURE, promotion_type="Bishop"))
             else:
                 moves.append(Move(piece=self, origin=origin, destination=destination, kind=CAPTURE))
+
+        # En Passant
+        if (self.tile.rank == 5 and self.color == "White") or (self.tile.rank == 4 and self.color == "Black"):
+            left = board.find_tile(self.tile, -1, 0)
+            if left.piece and left.piece.name == "Pawn":
+                if len(left.piece.past_tiles) == 1: # Double Pawn Push
+                    moves.append(Move(piece=self, origin=origin, destination=board.find_tile(self.tile, -1, 1 * self.direction), kind=EN_PASSANT, captured=left.piece, captured_tile=left))
+            right = board.find_tile(self.tile, 1, 0)
+            if right.piece and right.piece.name == "Pawn":
+                if len(right.piece.past_tiles) == 1:
+                    moves.append(Move(piece=self, origin=origin, destination=board.find_tile(self.tile, -1, 1 * self.direction), kind=EN_PASSANT, captured=right.piece, captured_tile=right))
+
+
+
         return moves
 
     def attacked_tiles(self, board):
