@@ -23,6 +23,8 @@ python -m unittest tests.test_checkmate.StalemateTest # one class
 | `test_tokenize.py` | `tokenize`: SAN text to `TokenMove`, accepted and rejected forms |
 | `test_parse_move.py` | `parse_move` resolution and disambiguation; `process_move` end to end |
 | `test_castling.py` | `O-O` / `O-O-O` for both colours: every legality rule and `Castle` undo |
+| `test_promotion.py` | Promotion: move generation, `e8=Q` notation, the piece swap and undo |
+| `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
 
 ## Writing a new test
 
@@ -40,7 +42,17 @@ test touches check detection, because `is_in_check` looks the king up unconditio
 
 To make moves, use `play(game, "e4", "e5", ...)`. It sends each move through
 `process_move` and switches sides like the game loop does. `move(game, "a1", "a5")`
-skips notation and legality and calls `apply_move` directly.
+skips notation and legality and calls `apply_move` directly. It labels a pawn's
+two-square step as `DOUBLE_PAWN_PUSH` (like `Pawn.possible_moves` does), and each
+call is recorded in `game.moves`, so it can set up an en passant position:
+
+```python
+game = position("Ke1 e5", "Ke8 d7")
+mark_moved(piece_at(game, "e5"))   # a pawn placed off its home rank must look moved
+move(game, "d7", "d5")             # Black's double step is now the last move
+set_turn(game, WHITE)
+self.assertTrue(game.process_move("exd6"))
+```
 
 `ChessTestCase` adds `assertCheckmate`, `assertStalemate`, `assertPlayable`,
 `assertMovesEqual`, `assertOccupied` and `assertEmpty`. They all report
@@ -48,8 +60,8 @@ square names rather than object reprs.
 
 ## Deliberately not covered
 
-These features aren't implemented yet, so they are out of scope: en passant,
-promotion (only the tokenizing of `=Q` is tested), draw conditions, FEN and clocks.
+These features aren't implemented yet, so they are out of scope: draw conditions,
+FEN and clocks.
 
 ## Known bugs
 

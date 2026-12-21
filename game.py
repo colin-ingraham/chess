@@ -15,6 +15,7 @@ class Game:
         self.whites = []
         self.blacks = []
         self.graveyard = []
+        self.moves = []
         self.setup_pieces()
 
 
@@ -101,20 +102,6 @@ class Game:
         if len(matches) != 1:
             return None # 0 = illegal, >1 = ambigious notation
         return matches[0]
-       
-    def move_piece(self, standing_tile, target_tile): # A deprecated function for moving a piece
-        #print(f"Moving from {standing_tile.file}{standing_tile.rank} to {target_tile.file}{target_tile.rank}")
-        if target_tile.piece:
-            move = Move(standing_tile.piece, standing_tile, target_tile, "CAPTURE", target_tile.piece, self.pieces.index(target_tile.piece), target_tile)
-        else:
-            move = Move(standing_tile.piece, standing_tile, target_tile, "QUIET")
-
-        move.origin.remove_piece()
-        if move.kind == "CAPTURE":
-            self.destroy_piece(move.destination.piece)
-        move.destination.add_piece(move.piece)
-        move.piece.update_position(move.destination)
-        return move
 
     def apply_move(self, move): # The preferred method for moving a piece.
         target = move.destination.piece
@@ -125,6 +112,7 @@ class Game:
             move.kind = CAPTURE
         if move.kind == EN_PASSANT:
             move.captured_index = self.pieces.index(move.captured)
+            move.captured_tile.remove_piece()
         move.origin.remove_piece()
         if move.captured is not None:
             self.destroy_piece(move.captured)
@@ -136,7 +124,7 @@ class Game:
             move.rook_piece.update_position(move.rook_destination)
         if move.promotion_type:
             self.promote(move) 
-
+        self.moves.append(move)
         return move
 
     def castle(self, side): # Called whenever user Castles. Returns true when it succeeds
@@ -222,7 +210,7 @@ class Game:
         move.origin.add_piece(move.piece)
         move.piece.tile = move.origin
         move.piece.past_tiles.pop()
-        move.captured_tile.add_piece(move.captured)
+        move.destination.add_piece(move.captured)
         if move.captured != None: 
             move.captured.tile = move.captured_tile
             self.pieces.insert(move.captured_index, move.captured)
@@ -232,6 +220,10 @@ class Game:
             move.rook_piece.tile = move.rook_origin
             move.rook_piece.past_tiles.pop()
             move.rook_destination.add_piece(None)
+        if move.kind == EN_PASSANT:
+            move.destination.piece = None
+            move.captured_tile.piece = move.captured
+        self.moves.pop()
 
     
     def destroy_piece(self, piece):
@@ -264,10 +256,11 @@ class Game:
             if piece.color != color:
                 continue
             for candidate in piece.possible_moves(self.board):
-                self.apply_move(candidate)
+                move_result = self.apply_move(candidate)
                 king_is_safe = not self.is_in_check(color)
-                self.undo_move(candidate)
-                if king_is_safe:
+                if move_result:
+                    self.undo_move(candidate)
+                if king_is_safe and ((candidate.kind != EN_PASSANT) or (candidate.kind == EN_PASSANT and len(self.moves) > 1 and self.moves[-1].kind == DOUBLE_PAWN_PUSH and self.moves[-1].piece == candidate.captured)):
                     legal_moves.append(candidate)
         return legal_moves
 

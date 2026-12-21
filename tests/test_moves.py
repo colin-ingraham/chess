@@ -152,32 +152,6 @@ class UndoMoveTest(ChessTestCase):
         self.assertRestored(game, before)
 
 
-class MovePieceTest(ChessTestCase):
-    """``move_piece`` is deprecated in favour of ``apply_move`` but still used by
-    callers that move by tile, so it must keep producing an undoable record."""
-
-    def test_move_piece_moves_and_captures(self):
-        game = position("Ke1 Ra1", "Ke8 Ra8")
-        victim = piece_at(game, "a8")
-        record = game.move_piece(square_tile(game, "a1"), square_tile(game, "a8"))
-
-        self.assertEqual(record.kind, CAPTURE)
-        self.assertIs(record.captured, victim)
-        self.assertOccupied(game, "a8", "Rook", WHITE)
-        self.assertEqual(game.graveyard, [victim])
-
-    def test_move_piece_record_can_be_undone(self):
-        game = position("Ke1 Ra1", "Ke8 Ra8")
-        before = board_snapshot(game)
-        pieces_before = list(game.pieces)
-
-        game.undo_move(game.move_piece(square_tile(game, "a1"), square_tile(game, "a8")))
-
-        self.assertEqual(board_snapshot(game), before)
-        self.assertEqual(game.pieces, pieces_before)
-        self.assertEqual(game.graveyard, [])
-
-
 class DestroyPieceTest(ChessTestCase):
     def test_destroyed_pieces_leave_the_roster_for_the_graveyard(self):
         game = position("Ke1 Ra1", "Ke8")

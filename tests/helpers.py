@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from board import Board
 from game import Game
-from move import QUIET, Move
+from move import DOUBLE_PAWN_PUSH, QUIET, Move
 from piece import Bishop, King, Knight, Pawn, Queen, Rook
 from player import Player
 
@@ -55,6 +55,7 @@ def bare_game():
     game.whites = []
     game.blacks = []
     game.graveyard = []
+    game.moves = []
     return game
 
 
@@ -223,7 +224,11 @@ def move(game, origin, destination):
     ``Move`` is built as QUIET and the returned record says what really happened.
     """
     origin_tile = square_tile(game, origin)
-    record = Move(origin_tile.piece, origin_tile, square_tile(game, destination), QUIET)
+    target_tile = square_tile(game, destination)
+    kind = QUIET
+    if origin_tile.piece.name == "Pawn" and abs(target_tile.rank - origin_tile.rank) == 2:
+        kind = DOUBLE_PAWN_PUSH  # mirror what Pawn.possible_moves labels a double step
+    record = Move(origin_tile.piece, origin_tile, target_tile, kind)
     return game.apply_move(record)
 
 
