@@ -143,6 +143,7 @@ class Rook(Piece):
 class Bishop(Piece):
     def __init__(self, color, tile):
         icon = "♝" if color == "White" else "♗"
+        self.tile_color = tile.color
         super().__init__(color, icon, tile, "Bishop")
 
     def possible_moves(self, board): 

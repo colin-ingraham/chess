@@ -20,6 +20,7 @@ Moves enter the game in three layers, and the helpers mirror them:
 import os
 import sys
 import unittest
+from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -56,6 +57,9 @@ def bare_game():
     game.blacks = []
     game.graveyard = []
     game.moves = []
+    game.move_count = 0
+    game.prev_count = 0
+    game.state_freq = defaultdict(int)
     return game
 
 

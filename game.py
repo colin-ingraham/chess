@@ -3,6 +3,10 @@ from piece import *
 from move import *
 import time
 import re
+from collections import defaultdict
+
+FIFTY_MOVE_LIMIT = 100  # Half-moves without a capture or pawn move before the 50-move rule applies
+REPETITION_LIMIT = 3    # Occurrences of the same position for a threefold repetition draw
 
 class Game:
     def __init__(self, player1, player2):
@@ -12,21 +16,26 @@ class Game:
         self.game_over = False
         self.board = Board()
         self.pieces = []
-        self.whites = []
-        self.blacks = []
         self.graveyard = []
         self.moves = []
+        self.move_count = 0
+        self.prev_count = 0
+        self.state_freq = defaultdict(int) # How many times has a given game state occurred (used for Threefold Repitition Draw)
         self.setup_pieces()
 
 
     def start_game(self):
         self.board.print_board(self.graveyard, self.player1, self.player2)
+        state = self.make_state()
+        self.state_freq[state] += 1
         self.game_loop()
 
     def game_loop(self):
         while not self.game_over:
             check_symbol = ""
+            state = self.make_state()
             in_check = self.is_in_check(self.current_player.color)
+            in_draw = self.is_in_draw(state)
             legal_moves = self.generate_legal_moves(self.current_player.color)
             if in_check and len(legal_moves) > 0: # Player is in check
                 check_symbol = "!X!"
@@ -38,12 +47,17 @@ class Game:
                 self.game_over = True
                 print("Stalemate draw! Game over.")
                 break
+            if in_draw:
+                self.game_over = True
+                print("Draw! Game over.")
+                break
             
             notation = input(f"\nNext Move ({self.current_player.color}) {check_symbol} :: ")
             if self.process_move(notation):
                 time.sleep(0.25)
                 self.board.print_board(self.graveyard, self.player1, self.player2)
                 self.current_player = self.player1 if self.player1 != self.current_player else self.player2
+                self.state_freq[self.make_state()] += 1
             else:
                 print("Move not available. Please try again.")
 
@@ -125,6 +139,12 @@ class Game:
         if move.promotion_type:
             self.promote(move) 
         self.moves.append(move)
+        move.prev_count = self.move_count
+        if move.kind == CAPTURE or move.piece.name == "Pawn" or move.promotion_type:
+            self.move_count = 0
+        else:
+            self.move_count += 1
+
         return move
 
     def castle(self, side): # Called whenever user Castles. Returns true when it succeeds
@@ -193,7 +213,6 @@ class Game:
         move.piece = new_piece
         move.promoted_piece = pawn
         move.destination.piece = move.piece
-
         for i in range(len(self.pieces)):
             if self.pieces[i] == pawn:
                 self.pieces[i] = new_piece
@@ -224,6 +243,8 @@ class Game:
             move.destination.piece = None
             move.captured_tile.piece = move.captured
         self.moves.pop()
+        
+        self.move_count = move.prev_count
 
     
     def destroy_piece(self, piece):
@@ -249,6 +270,47 @@ class Game:
                 king = piece
         return self.is_attacked(king.tile, self.enemy_color(color))
 
+    # --- Draw Helper Functions --- #
+
+    def is_in_draw(self, state):
+        """True if the position is drawn by insufficient material, the 50-move rule
+        or threefold repetition. Stalemate is detected separately in game_loop."""
+        return (
+            self.is_insufficient_material()
+            or self.is_fifty_move_draw()
+            or self.is_threefold_repetition(state)
+        )
+
+    def is_insufficient_material(self):
+        """True when neither side can ever checkmate:
+        K vs K, K+B vs K, K+N vs K, or K+B vs K+B with bishops on the same square colour."""
+        white = self.non_king_pieces("White")
+        black = self.non_king_pieces("Black")
+
+        if not white and not black:  # King vs King
+            return True
+
+        if not white or not black:  # One bare king: the other side needs more than one minor piece
+            material = white or black
+            return len(material) == 1 and material[0].name in ("Bishop", "Knight")
+
+        if len(white) == 1 and len(black) == 1:  # One piece each: only same-coloured bishops are dead
+            w, b = white[0], black[0]
+            return w.name == b.name == "Bishop" and w.tile_color == b.tile_color
+
+        return False
+
+    def is_fifty_move_draw(self):
+        """50 moves by each side (100 half-moves) without a capture or pawn move."""
+        return self.move_count >= FIFTY_MOVE_LIMIT
+
+    def is_threefold_repetition(self, state):
+        return self.state_freq[state] >= REPETITION_LIMIT
+
+    def non_king_pieces(self, color):
+        return [p for p in self.pieces if p.color == color and p.name != "King"]
+
+
     def generate_legal_moves(self, color):
         """ This function returns the moves that doesn't leave color king in check. Determines checkmate"""
         legal_moves = []
@@ -260,11 +322,35 @@ class Game:
                 king_is_safe = not self.is_in_check(color)
                 if move_result:
                     self.undo_move(candidate)
-                if king_is_safe and ((candidate.kind != EN_PASSANT) or (candidate.kind == EN_PASSANT and len(self.moves) > 1 and self.moves[-1].kind == DOUBLE_PAWN_PUSH and self.moves[-1].piece == candidate.captured)):
+                if king_is_safe and ((candidate.kind != EN_PASSANT) or (candidate.kind == EN_PASSANT and self.moves and self.moves[-1].kind == DOUBLE_PAWN_PUSH and self.moves[-1].piece == candidate.captured)):
                     legal_moves.append(candidate)
         return legal_moves
 
+    def make_state(self):
+        placement = tuple(
+            (tile.piece.color, tile.piece.name) if tile.piece else None
+            for row in self.board.board for tile in row
+        )
+        return (placement, self.current_player.color, self.castling_rights(), self.en_passant_square())
 
+    def castling_rights(self):
+        rights = []
+        for color, rank in (("White", 1), ("Black", 8)):
+            king_home = self.unmoved("e", rank, "King", color)
+            rights.append(king_home and self.unmoved("h", rank, "Rook", color)) # Kingside
+            rights.append(king_home and self.unmoved("a", rank, "Rook", color)) # Queenside
+        return tuple(rights)
+
+    def unmoved(self, file, rank, name, color):
+        p = self.board.get_tile(file, rank).piece
+        return p is not None and p.name == name and p.color == color and len(p.past_tiles) == 1
+
+    def en_passant_square(self):
+        for m in self.generate_legal_moves(self.current_player.color):
+            if m.kind == EN_PASSANT:
+                return f"{m.destination.file}{m.destination.rank}"
+        return None
+        
     # --- Board Setup --- #
                                 
     def setup_pieces(self):

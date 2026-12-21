@@ -25,6 +25,7 @@ python -m unittest tests.test_checkmate.StalemateTest # one class
 | `test_castling.py` | `O-O` / `O-O-O` for both colours: every legality rule and `Castle` undo |
 | `test_promotion.py` | Promotion: move generation, `e8=Q` notation, the piece swap and undo |
 | `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
+| `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
 
 ## Writing a new test
 
@@ -58,10 +59,13 @@ self.assertTrue(game.process_move("exd6"))
 `assertMovesEqual`, `assertOccupied` and `assertEmpty`. They all report
 square names rather than object reprs.
 
+`game_loop` blocks on `input()`. `test_draws.run_game(game, "e4", "e5", ...)` runs
+`start_game` with those moves typed in, silences the board printout, and returns
+`(game_over, printed_text)` once the game ends or the moves run out.
+
 ## Deliberately not covered
 
-These features aren't implemented yet, so they are out of scope: draw conditions,
-FEN and clocks.
+These features aren't implemented yet, so they are out of scope: FEN and clocks.
 
 ## Known bugs
 
