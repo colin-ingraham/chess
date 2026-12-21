@@ -7,7 +7,12 @@ python -m unittest discover          # or: venv/Scripts/python.exe -m unittest d
 python -m unittest discover -v       # per-test names
 python -m unittest tests.test_checkmate               # one module
 python -m unittest tests.test_checkmate.StalemateTest # one class
+CHESS_PERFT_DEEP=1 python -m unittest tests.test_perft  # deeper perft, about a minute
 ```
+
+`test_perft` runs shallow depths by default (a few seconds). The deep run goes one
+or two plies further. If a count is wrong, the failure prints a per-move breakdown
+(a "divide") that you can compare against a reference engine to find the bad move.
 
 ## Layout
 
@@ -26,6 +31,7 @@ python -m unittest tests.test_checkmate.StalemateTest # one class
 | `test_promotion.py` | Promotion: move generation, `e8=Q` notation, the piece swap and undo |
 | `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
 | `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
+| `test_perft.py` | Perft: total legal move sequences from six reference positions, compared with published counts |
 
 ## Writing a new test
 
