@@ -31,6 +31,7 @@ or two plies further. If a count is wrong, the failure prints a per-move breakdo
 | `test_promotion.py` | Promotion: move generation, `e8=Q` notation, the piece swap and undo |
 | `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
 | `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
+| `test_bot.py` | `RandomMoveBot`: legal, random, non-mutating choices; checks, pins, promotion; bots in `game_loop`, bot-vs-bot games to completion |
 | `test_perft.py` | Perft: total legal move sequences from six reference positions, compared with published counts |
 
 ## Writing a new test
@@ -75,7 +76,8 @@ These features aren't implemented yet, so they are out of scope: FEN and clocks.
 
 ## Known bugs
 
-There are no `@unittest.expectedFailure` tests at the moment. When you find a bug
+One `@unittest.expectedFailure` test at the moment:
+`test_bot.RestrictedChoiceTest.test_castling_is_among_the_choices` (the bot can't castle). When you find a bug
 that won't be fixed straight away, write the test for the correct behaviour and
 mark it `@unittest.expectedFailure` with a docstring that starts "KNOWN BUG:". A
 green run reports these as "expected failures". Once the bug is fixed, the run

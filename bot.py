@@ -4,7 +4,7 @@ class Bot:
         self.name = name
         self.color = color
 
-    def choose_move(self, game, color):
+    def choose_move(self, game):
         pass
 
 class RandomMoveBot(Bot):
