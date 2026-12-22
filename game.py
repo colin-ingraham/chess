@@ -1,6 +1,7 @@
 from board import Board
 from piece import *
 from move import *
+from bot import *
 import time
 import re
 from collections import defaultdict
@@ -51,28 +52,34 @@ class Game:
                 self.game_over = True
                 print("Draw! Game over.")
                 break
-            
-            notation = input(f"\nNext Move ({self.current_player.color}) {check_symbol} :: ")
-            if self.process_move(notation):
-                time.sleep(0.25)
-                self.board.print_board(self.graveyard, self.player1, self.player2)
-                self.current_player = self.player1 if self.player1 != self.current_player else self.player2
-                self.state_freq[self.make_state()] += 1
+
+            move = None
+            if isinstance(self.current_player, Bot): # Bot Player
+                move = self.current_player.choose_move(self)
+            else: # Human Player
+                notation = input(f"\nNext Move ({self.current_player.color}) {check_symbol} :: ")
+                token_move = self.tokenize(notation)
+                if token_move:
+                    move = self.parse_move(token_move)
+                    
+            if move:
+                if self.process_move(move):
+                    time.sleep(0.25)
+                    self.board.print_board(self.graveyard, self.player1, self.player2)
+                    self.current_player = self.player1 if self.player1 != self.current_player else self.player2
+                    self.state_freq[self.make_state()] += 1
             else:
                 print("Move not available. Please try again.")
 
-    def process_move(self, notation):
-        # Tokenizes, parses, and applies the move
-        token_move = self.tokenize(notation)
-        if token_move:
-            move = self.parse_move(token_move)
-            if move == "kingside":
-                return self.castle("kingside")
-            elif move == "queenside":
-                return self.castle("queenside")
-            elif move:
-                if self.apply_move(move):
-                    return True
+    def process_move(self, move):
+        # Takes move, applies castling or standard move to the game state
+        if move == "kingside":
+            return self.castle("kingside")
+        elif move == "queenside":
+            return self.castle("queenside")
+        elif move:
+            if self.apply_move(move):
+                return True
         return False
 
     def tokenize(self, notation): 
