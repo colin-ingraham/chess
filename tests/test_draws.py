@@ -50,7 +50,8 @@ def state(game):
 
 
 def is_draw(game):
-    return bool(game.is_in_draw(game.make_state()))
+    is_draw, _reason = game.is_in_draw(game.make_state())
+    return is_draw
 
 
 class ScriptExhausted(Exception):
@@ -336,13 +337,13 @@ class RepetitionCountTest(ChessTestCase):
         game = position("Ke1 Ra1", "Ke8 Rh8")
         s = game.make_state()
         game.state_freq[s] = 2
-        self.assertFalse(game.is_in_draw(s))
+        self.assertFalse(game.is_in_draw(s)[0])
 
     def test_three_occurrences_is_a_draw(self):
         game = position("Ke1 Ra1", "Ke8 Rh8")
         s = game.make_state()
         game.state_freq[s] = 3
-        self.assertTrue(game.is_in_draw(s))
+        self.assertTrue(game.is_in_draw(s)[0])
 
     def test_is_in_draw_does_not_count_positions_itself(self):
         game = position("Ke1 Ra1", "Ke8 Rh8")

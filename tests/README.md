@@ -32,6 +32,7 @@ or two plies further. If a count is wrong, the failure prints a per-move breakdo
 | `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
 | `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
 | `test_bot.py` | `RandomMoveBot`: legal, random, non-mutating choices; checks, pins, promotion, castling; bots in `game_loop`, bot-vs-bot games to completion |
+| `test_game_over.py` | `is_game_over`: checkmate (and its winner), stalemate, each draw reason, priority of mate over draws; `game_loop` end messages; `Maximus` seeing mate in its search |
 | `test_perft.py` | Perft: total legal move sequences from six reference positions, compared with published counts |
 
 ## Writing a new test

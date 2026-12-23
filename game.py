@@ -33,12 +33,12 @@ class Game:
         self.state_freq[state] += 1
         self.game_loop()
 
-    def is_game_over(self, legal_moves):
+    def is_game_over(self, legal_moves, color):
         state = self.make_state()
-        in_check = self.is_in_check(self.current_player.color)
+        in_check = self.is_in_check(color)
         in_draw, draw_reason = self.is_in_draw(state)
         if in_check and len(legal_moves) == 0: # Checkmate
-            if self.player1 == self.current_player:
+            if self.player1.color == color:
                 winner = self.player2
             else:
                 winner = self.player1
@@ -53,7 +53,7 @@ class Game:
     def game_loop(self):
         while not self.game_over:
             legal_moves = self.generate_legal_moves(self.current_player.color)
-            reason, winner = self.is_game_over(legal_moves)
+            reason, winner = self.is_game_over(legal_moves, self.current_player.color)
             if reason:
                 self.game_over = True
                 if reason == "Checkmate":
@@ -285,14 +285,14 @@ class Game:
         or threefold repetition. Stalemate is detected separately in game_loop."""
         im = self.is_insufficient_material()
         fmd = self.is_fifty_move_draw()
-        tfr = self.is_threefold_repetition()
+        tfr = self.is_threefold_repetition(state)
         if im:
-            return im
+            return True, im
         if fmd:
-            return fmd
+            return True, fmd
         if tfr: 
-            return tfr 
-        return None
+            return True, tfr 
+        return False, None
 
     def is_insufficient_material(self):
         """True when neither side can ever checkmate:
@@ -326,7 +326,7 @@ class Game:
         return None
 
     def is_threefold_repetition(self, state):
-        if self.state_freq[state] >= REPETITION_LIMIT:
+        if self.state_freq.get(state, 0) >= REPETITION_LIMIT:
             return "Threefold Repetition"
         return None
 
