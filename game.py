@@ -33,28 +33,39 @@ class Game:
         self.state_freq[state] += 1
         self.game_loop()
 
+    def is_game_over(self, legal_moves):
+        state = self.make_state()
+        in_check = self.is_in_check(self.current_player.color)
+        in_draw, draw_reason = self.is_in_draw(state)
+        if in_check and len(legal_moves) == 0: # Checkmate
+            if self.player1 == self.current_player:
+                winner = self.player2
+            else:
+                winner = self.player1
+            return "Checkmate", winner
+        elif not in_check and len(legal_moves) == 0:
+            return "Stalemate", None
+        elif in_draw:
+            return draw_reason, None
+        return None, None
+        
+
     def game_loop(self):
         while not self.game_over:
-            check_symbol = ""
-            state = self.make_state()
-            in_check = self.is_in_check(self.current_player.color)
-            in_draw = self.is_in_draw(state)
             legal_moves = self.generate_legal_moves(self.current_player.color)
+            reason, winner = self.is_game_over(legal_moves)
+            if reason:
+                self.game_over = True
+                if reason == "Checkmate":
+                    print(f"Checkmate! {winner.color} wins!")
+                elif reason == "Stalemate" or reason == "Threefold Repetition" or reason == "Insufficient Material" or reason == "Fifty Moves":
+                    print(f"{reason} Draw! Game over.")
+                break
+            check_symbol = ""
+            in_check = self.is_in_check(self.current_player.color)
             if in_check and len(legal_moves) > 0: # Player is in check
                 check_symbol = "!X!"
-            elif in_check and len(legal_moves) == 0: # Player is in checkmate
-                self.game_over = True
-                print(f"Checkmate! {self.enemy_color(self.current_player.color)} wins!")
-                break
-            elif not in_check and len(legal_moves) == 0: # Player is in stalemate
-                self.game_over = True
-                print("Stalemate draw! Game over.")
-                break
-            if in_draw:
-                self.game_over = True
-                print("Draw! Game over.")
-                break
-
+            
             move = None
             if isinstance(self.current_player, Bot): # Bot Player
                 move = self.current_player.choose_move(self)
@@ -270,13 +281,18 @@ class Game:
     # --- Draw Helper Functions --- #
 
     def is_in_draw(self, state):
-        """True if the position is drawn by insufficient material, the 50-move rule
+        """Returns draw if the position is drawn by insufficient material, the 50-move rule
         or threefold repetition. Stalemate is detected separately in game_loop."""
-        return (
-            self.is_insufficient_material()
-            or self.is_fifty_move_draw()
-            or self.is_threefold_repetition(state)
-        )
+        im = self.is_insufficient_material()
+        fmd = self.is_fifty_move_draw()
+        tfr = self.is_threefold_repetition()
+        if im:
+            return im
+        if fmd:
+            return fmd
+        if tfr: 
+            return tfr 
+        return None
 
     def is_insufficient_material(self):
         """True when neither side can ever checkmate:
@@ -285,24 +301,34 @@ class Game:
         black = self.non_king_pieces("Black")
 
         if not white and not black:  # King vs King
-            return True
+            return "Insufficient Material"
 
         if not white or not black:  # One bare king: the other side needs more than one minor piece
             material = white or black
-            return len(material) == 1 and material[0].name in ("Bishop", "Knight")
+            if len(material) == 1 and material[0].name in ("Bishop", "Knight"):
+                return "Insufficient Material"
+            else:
+                return None
 
         if len(white) == 1 and len(black) == 1:  # One piece each: only same-coloured bishops are dead
             w, b = white[0], black[0]
-            return w.name == b.name == "Bishop" and w.tile_color == b.tile_color
+            if w.name == b.name == "Bishop" and w.tile_color == b.tile_color:
+                return "Insufficient Material"
+            else:
+                return None
 
-        return False
+        return None
 
     def is_fifty_move_draw(self):
         """50 moves by each side (100 half-moves) without a capture or pawn move."""
-        return self.move_count >= FIFTY_MOVE_LIMIT
+        if self.move_count >= FIFTY_MOVE_LIMIT:
+            return "Fifty Moves"
+        return None
 
     def is_threefold_repetition(self, state):
-        return self.state_freq[state] >= REPETITION_LIMIT
+        if self.state_freq[state] >= REPETITION_LIMIT:
+            return "Threefold Repetition"
+        return None
 
     def non_king_pieces(self, color):
         return [p for p in self.pieces if p.color == color and p.name != "King"]

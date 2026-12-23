@@ -32,6 +32,13 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
             return self.calculate_score(game, topcolor), None
         
         moves = game.generate_legal_moves(color)
+        reason, winner = game.is_game_over(self, moves)
+        if reason == "Checkmate":
+            if winner.color == topcolor:
+                return 99999
+            else:
+                return -99999
+
         if topcolor == color:
             best_score = -100000
         else:
