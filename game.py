@@ -61,7 +61,7 @@ class Game:
                 token_move = self.tokenize(notation)
                 if token_move:
                     move = self.parse_move(token_move)
-                    
+
             if move:
                 if self.process_move(move):
                     time.sleep(0.25)
@@ -70,6 +70,7 @@ class Game:
                     self.state_freq[self.make_state()] += 1
             else:
                 print("Move not available. Please try again.")
+
 
     def process_move(self, move):
         # Takes move, applies castling or standard move to the game state
