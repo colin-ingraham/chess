@@ -5,7 +5,7 @@ Three layers, tested separately:
 
 * ``choose_move`` on its own - it must pick from ``generate_legal_moves`` for
   its own colour, leave the position untouched, and actually be random.
-* ``choose_move`` + ``process_move`` - whatever it picks must apply cleanly,
+* ``choose_move`` + ``apply_move`` - whatever it picks must apply cleanly,
   including checks, pins and promotions where only a few moves are legal.
 * ``game_loop`` - a bot takes its turn without ``input()``, alternates with a
   human, and bot-vs-bot games run to a finish.
@@ -17,6 +17,7 @@ from unittest import mock
 
 import game as game_module
 from bot import Bot, RandomMoveBot
+from move import CASTLE
 from tests.helpers import (
     BLACK,
     WHITE,
@@ -216,7 +217,7 @@ class RestrictedChoiceTest(ChessTestCase):
         for seed in SEEDS:
             random.seed(seed)
             m = bot.choose_move(game)
-            self.assertTrue(game.process_move(m))
+            self.assertTrue(game.apply_move(m))
             self.assertFalse(game.is_in_check(BLACK), f"{m!r} left Black in check")
             game.undo_move(m)
 
@@ -238,30 +239,48 @@ class RestrictedChoiceTest(ChessTestCase):
             if m.piece.name != "Pawn":
                 continue
             self.assertIsNotNone(m.promotion_type)
-            self.assertTrue(game.process_move(m))
+            self.assertTrue(game.apply_move(m))
             promoted.add(piece_at(game, "e8").name)
             game.undo_move(m)
             self.assertOccupied(game, "e7", "Pawn", WHITE)
         self.assertTrue(promoted, "the bot never chose the promotion")
 
-    def test_chosen_moves_apply_through_process_move(self):
+    def test_chosen_moves_apply_through_apply_move(self):
         game = standard_game()
         bot = RandomMoveBot("Bot", WHITE)
         for seed in SEEDS:
             random.seed(seed)
             m = bot.choose_move(game)
-            self.assertTrue(game.process_move(m), f"process_move rejected {m!r}")
+            self.assertTrue(game.apply_move(m), f"apply_move rejected {m!r}")
             game.undo_move(m)
 
-    @unittest.expectedFailure
     def test_castling_is_among_the_choices(self):
-        """KNOWN BUG: castling goes through ``Game.castle`` and is not part of
-        ``generate_legal_moves``, so the bot can never castle."""
+        for color, white, black in (
+            (WHITE, "Ke1 Rh1 Ra1 a2", "Ke8 a7"),
+            (BLACK, "Ke1 a2", "Ke8 Rh8 Ra8 a7"),
+        ):
+            with self.subTest(color=color):
+                game = position(white, black, turn=WHITE)  # Black asks out of turn
+                bot = RandomMoveBot("Bot", color)
+                with mock.patch("bot.random.choice", side_effect=lambda seq: seq[0]) as choice:
+                    bot.choose_move(game)
+                castles = {square_name(m.destination)
+                           for m in choice.call_args.args[0] if m.kind == CASTLE}
+                rank = "1" if color == WHITE else "8"
+                self.assertEqual(castles, {"g" + rank, "c" + rank})
+
+    def test_chosen_castle_applies_and_undoes(self):
         game = position("Ke1 Rh1 a2", "Ke8 a7")
+        before = state(game)
         bot = RandomMoveBot("Bot", WHITE)
-        with mock.patch("bot.random.choice", side_effect=lambda seq: seq[0]) as choice:
-            bot.choose_move(game)
-        self.assertIn("kingside", choice.call_args.args[0])
+        with mock.patch("bot.random.choice",
+                        side_effect=lambda seq: next(m for m in seq if m.kind == CASTLE)):
+            m = bot.choose_move(game)
+        self.assertTrue(game.apply_move(m))
+        self.assertOccupied(game, "g1", "King", WHITE)
+        self.assertOccupied(game, "f1", "Rook", WHITE)
+        game.undo_move(m)
+        self.assertEqual(state(game), before)
 
 
 # --------------------------------------------------------------------------- #

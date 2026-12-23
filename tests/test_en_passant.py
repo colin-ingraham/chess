@@ -10,7 +10,7 @@ Tests are layered so a failure points at the right place:
 
 * generation tests call ``possible_moves`` directly (no legality search);
 * apply/undo tests call ``apply_move`` / ``undo_move`` on the en passant record;
-* notation and legality tests go through ``process_move`` /
+* notation and legality tests go through ``submit`` /
   ``generate_legal_moves``.
 
 Double steps are made with ``move()`` (raw ``apply_move``) so the pushed pawn's
@@ -21,6 +21,7 @@ import unittest
 
 from move import EN_PASSANT, QUIET, Move
 from tests.helpers import (
+    submit,
     BLACK,
     WHITE,
     ChessTestCase,
@@ -251,7 +252,7 @@ class EnPassantThroughNotationTest(ChessTestCase):
         game = standard_game()
         play(game, "e4", "a6", "e5", "d5")
         victim = piece_at(game, "d5")
-        self.assertTrue(game.process_move("exd6"))
+        self.assertTrue(submit(game, "exd6"))
         self.assertOccupied(game, "d6", "Pawn", WHITE)
         self.assertEmpty(game, "d5")
         self.assertIn(victim, game.graveyard)
@@ -259,20 +260,20 @@ class EnPassantThroughNotationTest(ChessTestCase):
     def test_black_en_passant_in_a_real_game(self):
         game = standard_game()
         play(game, "a3", "e5", "a4", "e4", "d4")
-        self.assertTrue(game.process_move("exd3"))
+        self.assertTrue(submit(game, "exd3"))
         self.assertOccupied(game, "d3", "Pawn", BLACK)
         self.assertEmpty(game, "d4")
 
     def test_en_passant_to_the_right_through_notation(self):
         game = white_ready(capturer="e5", pusher_from="f7", pusher_to="f5")
-        self.assertTrue(game.process_move("exf6"))
+        self.assertTrue(submit(game, "exf6"))
         self.assertOccupied(game, "f6", "Pawn", WHITE)
         self.assertEmpty(game, "f5")
 
     def test_en_passant_is_not_available_a_move_late(self):
         game = standard_game()
         play(game, "e4", "a6", "e5", "d5", "Nf3", "a5")
-        self.assertFalse(game.process_move("exd6"))
+        self.assertFalse(submit(game, "exd6"))
 
     def test_a_double_push_by_a_different_pawn_does_not_revive_the_right(self):
         """...d7-d5, Ke2, ...b7-b5: the last move was a double push, but not by the d5 pawn."""
@@ -280,7 +281,7 @@ class EnPassantThroughNotationTest(ChessTestCase):
         move(game, "e1", "e2")
         move(game, "b7", "b5")
         set_turn(game, WHITE)
-        self.assertFalse(game.process_move("exd6"))
+        self.assertFalse(submit(game, "exd6"))
         self.assertOccupied(game, "d5", "Pawn", BLACK)
 
     def test_legal_move_search_leaves_the_position_untouched(self):
@@ -310,7 +311,7 @@ class EnPassantThroughNotationTest(ChessTestCase):
         move(game, "d7", "d5")
         set_turn(game, WHITE)
         self.assertTrue(game.is_in_check(WHITE))
-        self.assertTrue(game.process_move("exd6"))
+        self.assertTrue(submit(game, "exd6"))
         self.assertFalse(game.is_in_check(WHITE))
 
 

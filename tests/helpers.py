@@ -12,9 +12,11 @@ Moves enter the game in three layers, and the helpers mirror them:
 * ``parse_move(token)`` resolves a token to one legal ``Move`` - or to the
   string ``"kingside"`` / ``"queenside"`` for castling - without touching the
   board;
-* ``process_move(notation)`` runs both and applies the result.
+* ``apply_move(move)`` applies a ``Move`` (castling included: ``parse_move``
+  hands back a ``Castle`` record built by ``Game.castle``).
 
-``play()`` drives ``process_move``; ``move()`` goes straight to ``apply_move``.
+``submit(game, notation)`` runs all three the way the game loop does; ``play()``
+drives ``submit``; ``move()`` goes straight to ``apply_move``.
 """
 
 import os
@@ -51,6 +53,7 @@ def bare_game():
     game.player2 = Player("BlackPlayer", BLACK)
     game.current_player = game.player1
     game.game_over = False
+    game.show_board = False
     game.board = Board()
     game.pieces = []
     game.whites = []
@@ -203,17 +206,32 @@ def mark_moved(piece):
     return piece
 
 
+def submit(game, notation):
+    """Enter one SAN move as the game loop does: tokenize, parse, apply.
+
+    Returns True if the move was applied, False if it was unreadable, illegal
+    or ambiguous.  Does not switch the side to move.
+    """
+    token = game.tokenize(notation)
+    if not token:
+        return False
+    parsed = game.parse_move(token)
+    if not parsed:
+        return False
+    return bool(game.apply_move(parsed))
+
+
 def play(game, *moves):
-    """Apply a sequence of SAN moves through ``process_move``, alternating players
+    """Apply a sequence of SAN moves through ``submit``, alternating players
     as the game loop does.
 
     Raises ``AssertionError`` if a move is rejected, so a test failure points at
     the move that broke rather than at a later assertion.
     """
     for notation in moves:
-        if not game.process_move(notation):
+        if not submit(game, notation):
             raise AssertionError(
-                f"process_move({notation!r}) rejected the move for {game.current_player.color}"
+                f"submit({notation!r}) rejected the move for {game.current_player.color}"
             )
         game.current_player = (
             game.player1 if game.current_player is game.player2 else game.player2

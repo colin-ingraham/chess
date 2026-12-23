@@ -26,12 +26,12 @@ or two plies further. If a count is wrong, the failure prints a per-move breakdo
 | `test_checkmate.py` | Checkmate, stalemate, escapes from check, `generate_legal_moves` |
 | `test_moves.py` | `apply_move` / `undo_move` / `destroy_piece` state handling |
 | `test_tokenize.py` | `tokenize`: SAN text to `TokenMove`, accepted and rejected forms |
-| `test_parse_move.py` | `parse_move` resolution and disambiguation; `process_move` end to end |
+| `test_parse_move.py` | `parse_move` resolution and disambiguation; `submit` end to end |
 | `test_castling.py` | `O-O` / `O-O-O` for both colours: every legality rule and `Castle` undo |
 | `test_promotion.py` | Promotion: move generation, `e8=Q` notation, the piece swap and undo |
 | `test_en_passant.py` | En passant: generation, the capture and undo, `exd6` notation, the one-move time limit, pins |
 | `test_draws.py` | Draws: `make_state` keys, the half-move clock, insufficient material, 50-move rule, threefold repetition through `game_loop` |
-| `test_bot.py` | `RandomMoveBot`: legal, random, non-mutating choices; checks, pins, promotion; bots in `game_loop`, bot-vs-bot games to completion |
+| `test_bot.py` | `RandomMoveBot`: legal, random, non-mutating choices; checks, pins, promotion, castling; bots in `game_loop`, bot-vs-bot games to completion |
 | `test_perft.py` | Perft: total legal move sequences from six reference positions, compared with published counts |
 
 ## Writing a new test
@@ -49,7 +49,8 @@ White pieces first, then Black. A token is a piece letter plus a square
 test touches check detection, because `is_in_check` looks the king up unconditionally.
 
 To make moves, use `play(game, "e4", "e5", ...)`. It sends each move through
-`process_move` and switches sides like the game loop does. `move(game, "a1", "a5")`
+`submit` (tokenize, `parse_move`, `apply_move`) and switches sides like the game
+loop does. `submit(game, "O-O")` enters a single move and returns True/False. `move(game, "a1", "a5")`
 skips notation and legality and calls `apply_move` directly. It labels a pawn's
 two-square step as `DOUBLE_PAWN_PUSH` (like `Pawn.possible_moves` does), and each
 call is recorded in `game.moves`, so it can set up an en passant position:
@@ -59,7 +60,7 @@ game = position("Ke1 e5", "Ke8 d7")
 mark_moved(piece_at(game, "e5"))   # a pawn placed off its home rank must look moved
 move(game, "d7", "d5")             # Black's double step is now the last move
 set_turn(game, WHITE)
-self.assertTrue(game.process_move("exd6"))
+self.assertTrue(submit(game, "exd6"))
 ```
 
 `ChessTestCase` adds `assertCheckmate`, `assertStalemate`, `assertPlayable`,
@@ -76,8 +77,7 @@ These features aren't implemented yet, so they are out of scope: FEN and clocks.
 
 ## Known bugs
 
-One `@unittest.expectedFailure` test at the moment:
-`test_bot.RestrictedChoiceTest.test_castling_is_among_the_choices` (the bot can't castle). When you find a bug
+There are no `@unittest.expectedFailure` tests at the moment. When you find a bug
 that won't be fixed straight away, write the test for the correct behaviour and
 mark it `@unittest.expectedFailure` with a docstring that starts "KNOWN BUG:". A
 green run reports these as "expected failures". Once the bug is fixed, the run

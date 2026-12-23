@@ -10,6 +10,7 @@ import unittest
 
 from move import Move
 from tests.helpers import (
+    submit,
     BLACK,
     WHITE,
     ChessTestCase,
@@ -97,19 +98,19 @@ class PromotionThroughNotationTest(ChessTestCase):
         for letter, name in PROMOTIONS:
             with self.subTest(piece=name):
                 game = ready("Ke1 e7", "Ka8")
-                self.assertTrue(game.process_move(f"e8={letter}"))
+                self.assertTrue(submit(game, f"e8={letter}"))
                 self.assertOccupied(game, "e8", name, WHITE)
                 self.assertEmpty(game, "e7")
 
     def test_black_promotes_too(self):
         game = ready("Kh8", "Ka8 d2", turn=BLACK, pawn="d2")
-        self.assertTrue(game.process_move("d1=Q"))
+        self.assertTrue(submit(game, "d1=Q"))
         self.assertOccupied(game, "d1", "Queen", BLACK)
 
     def test_capture_and_promote(self):
         game = ready("Ke1 e7", "Kh8 Rd8 Ne8")
         rook = piece_at(game, "d8")
-        self.assertTrue(game.process_move("exd8=N"))
+        self.assertTrue(submit(game, "exd8=N"))
         self.assertOccupied(game, "d8", "Knight", WHITE)
         self.assertEqual(game.graveyard, [rook])
         self.assertNotIn(rook, game.pieces)
@@ -117,29 +118,29 @@ class PromotionThroughNotationTest(ChessTestCase):
     def test_a_push_without_a_piece_letter_is_rejected(self):
         game = ready("Ke1 e7", "Ka8")
         before = state(game)
-        self.assertFalse(game.process_move("e8"))
+        self.assertFalse(submit(game, "e8"))
         self.assertEqual(state(game), before)
 
     def test_a_capture_without_a_piece_letter_is_rejected(self):
         game = ready("Ke1 e7", "Kh8 Rd8 Ne8")
-        self.assertFalse(game.process_move("exd8"))
+        self.assertFalse(submit(game, "exd8"))
         self.assertOccupied(game, "d8", "Rook", BLACK)
 
     def test_a_promotion_letter_on_an_ordinary_move_is_rejected(self):
         game = ready("Ke1 e6", "Ka8", pawn="e6")
-        self.assertFalse(game.process_move("e7=Q"))
+        self.assertFalse(submit(game, "e7=Q"))
         self.assertOccupied(game, "e6", "Pawn", WHITE)
 
     def test_promotion_with_a_check_mark(self):
         game = ready("Ke1 e7", "Ka8")
-        self.assertTrue(game.process_move("e8=Q+"))
+        self.assertTrue(submit(game, "e8=Q+"))
         self.assertTrue(game.is_in_check(BLACK))
 
     def test_a_pinned_pawn_cannot_promote(self):
         """The rook on h7 pins the pawn to the king on a7 along the rank."""
         game = ready("Ka7 e7", "Kh1 Rh7 Rd8")
-        self.assertFalse(game.process_move("e8=Q"))
-        self.assertFalse(game.process_move("exd8=Q"))
+        self.assertFalse(submit(game, "e8=Q"))
+        self.assertFalse(submit(game, "exd8=Q"))
         self.assertOccupied(game, "e7", "Pawn", WHITE)
 
 
@@ -149,7 +150,7 @@ class PromotedPieceTest(ChessTestCase):
     def test_the_new_piece_belongs_to_the_promoting_side(self):
         game = ready("Ke1 e7", "Ka8")
         pawn = piece_at(game, "e7")
-        game.process_move("e8=Q")
+        submit(game, "e8=Q")
         queen = piece_at(game, "e8")
         self.assertIsNot(queen, pawn)
         self.assertEqual(queen.color, WHITE)
@@ -162,7 +163,7 @@ class PromotedPieceTest(ChessTestCase):
         index = game.pieces.index(pawn)
         count = len(game.pieces)
 
-        game.process_move("e8=Q")
+        submit(game, "e8=Q")
 
         self.assertNotIn(pawn, game.pieces)
         self.assertIs(game.pieces[index], piece_at(game, "e8"))
@@ -171,7 +172,7 @@ class PromotedPieceTest(ChessTestCase):
     def test_the_pawn_does_not_go_to_the_graveyard(self):
         """A promoted pawn was not captured: it must not count as lost material."""
         game = ready("Ke1 e7", "Ka8")
-        game.process_move("e8=Q")
+        submit(game, "e8=Q")
         self.assertEqual(game.graveyard, [])
 
     def test_the_new_piece_moves_like_its_type(self):
@@ -181,23 +182,23 @@ class PromotedPieceTest(ChessTestCase):
 
     def test_the_new_piece_gives_check(self):
         game = ready("Ke1 e7", "Ka8")
-        game.process_move("e8=Q")
+        submit(game, "e8=Q")
         self.assertTrue(game.is_in_check(BLACK))
 
     def test_an_underpromoted_knight_gives_a_knight_check(self):
         game = ready("Ka1 g7", "Ke7", pawn="g7")
-        game.process_move("g8=N")
+        submit(game, "g8=N")
         self.assertTrue(game.is_in_check(BLACK))
 
     def test_promotion_can_deliver_mate(self):
         game = ready("Ka1 e7", "Kh8 g7 h7")
-        self.assertTrue(game.process_move("e8=Q#"))
+        self.assertTrue(submit(game, "e8=Q#"))
         self.assertCheckmate(game, BLACK)
 
     def test_legal_move_generation_works_for_both_sides_afterwards(self):
         """Before promotion existed, a pawn on the last rank crashed move generation."""
         game = ready("Ke1 e7", "Ka8")
-        game.process_move("e8=R")
+        submit(game, "e8=R")
         self.assertTrue(game.generate_legal_moves(WHITE))
         self.assertTrue(game.generate_legal_moves(BLACK))
 

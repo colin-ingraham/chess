@@ -65,7 +65,7 @@ class Game:
                     move = self.parse_move(token_move)
 
             if move:
-                if self.process_move(move):
+                if self.apply_move(move):
                     if self.show_board:
                         time.sleep(0.25)
                         self.board.print_board(self.graveyard, self.player1, self.player2)
@@ -74,17 +74,6 @@ class Game:
             else:
                 print("Move not available. Please try again.")
 
-
-    def process_move(self, move):
-        # Takes move, applies castling or standard move to the game state
-        if move == "kingside":
-            return self.castle("kingside")
-        elif move == "queenside":
-            return self.castle("queenside")
-        elif move:
-            if self.apply_move(move):
-                return True
-        return False
 
     def tokenize(self, notation): 
         # Takes a SAN notation and returns TokenMove object found in move.py
@@ -115,7 +104,8 @@ class Game:
         piece = names[tm.piece]
         if destination is None: # Invalid or Castle Movement
             if tm.castle != None:
-                return tm.castle
+                if tm.castle == "kingside" or tm.castle == "queenside":
+                    return self.castle(tm.castle, self.current_player.color)
             else:
                 return None
         target = self.board.get_tile(destination[0], int(destination[1]))
@@ -158,10 +148,10 @@ class Game:
 
         return move
 
-    def castle(self, side): # Called whenever user Castles. Returns true when it succeeds
-        # Must check no pieces between and that King & Rook has no previous moves And that King does not move to a threatened square
+    def castle(self, side, color): # Called to determine Castling legality.
+        # Must check no tiles between and that King & Rook has no previous moves And that King does not move to a threatened square
 
-        if self.current_player.color == "Black":
+        if color == "Black":
             rank = 8
         else:
             rank = 1
@@ -181,33 +171,29 @@ class Game:
 
         
         # Check 0 - King and Rook are proper pieces
-        if king_tile.piece is None or king_tile.piece.name != "King" or king_tile.piece.color != self.current_player.color or rook_tile.piece is None or rook_tile.piece.name != "Rook" or rook_tile.piece.color != self.current_player.color:
-            return False
+        if king_tile.piece is None or king_tile.piece.name != "King" or king_tile.piece.color != color or rook_tile.piece is None or rook_tile.piece.name != "Rook" or rook_tile.piece.color != color:
+            return None
         
         # Check 1 - King has not previously moved
         if len(king_tile.piece.past_tiles) != 1:
-            return False
+            return None
 
         # Check 2 - Rook has not previously moved
         if len(rook_tile.piece.past_tiles) != 1:
-            return False
+            return None
 
         # Check 3 - No Pieces between King & Rook
         for b in between:
             if b.piece != None:
-                return False
+                return None
 
         # Check 4 - King is not threatened
         for t in passthrough:
-            if self.is_attacked(t, self.enemy_color(self.current_player.color)):
-                return False
+            if self.is_attacked(t, self.enemy_color(color)):
+                return None
 
-        # Apply move
-        castle = Castle(king_tile.piece, king_tile, king_destination, CASTLE, rook_tile, rook_destination, rook_tile.piece)
-        if self.apply_move(castle):
-            return True
-        else:
-            return False
+        # Return move
+        return Castle(king_tile.piece, king_tile, king_destination, CASTLE, rook_tile, rook_destination, rook_tile.piece)
 
     def promote(self, move):
         # Replace Pawn with Promotion_Type piece
@@ -335,6 +321,12 @@ class Game:
                     self.undo_move(candidate)
                 if king_is_safe and ((candidate.kind != EN_PASSANT) or (candidate.kind == EN_PASSANT and self.moves and self.moves[-1].kind == DOUBLE_PAWN_PUSH and self.moves[-1].piece == candidate.captured)):
                     legal_moves.append(candidate)
+        qs = self.castle("queenside", color)
+        ks = self.castle("kingside", color)
+        if qs:
+            legal_moves.append(qs)
+        if ks:
+            legal_moves.append(ks)
         return legal_moves
 
     def make_state(self):

@@ -1,4 +1,4 @@
-"""Castling: ``O-O`` / ``O-O-O`` through ``process_move`` and ``Game.castle``.
+"""Castling: ``O-O`` / ``O-O-O`` through ``submit`` (tokenize, ``parse_move``, ``apply_move``) and ``Game.castle``.
 
 A castle is legal only when all of these hold:
 
@@ -16,6 +16,7 @@ import unittest
 
 from move import CASTLE, Castle
 from tests.helpers import (
+    submit,
     BLACK,
     WHITE,
     ChessTestCase,
@@ -52,7 +53,7 @@ class CastlingTestCase(ChessTestCase):
         king = piece_at(game, king_from)
         rook = piece_at(game, rook_from)
 
-        self.assertTrue(game.process_move(notation), f"{color} {notation} was refused")
+        self.assertTrue(submit(game, notation), f"{color} {notation} was refused")
 
         self.assertIs(piece_at(game, king_to), king)
         self.assertIs(piece_at(game, rook_to), rook)
@@ -65,7 +66,7 @@ class CastlingTestCase(ChessTestCase):
         before = board_snapshot(game)
         history = {piece: list(piece.past_tiles) for piece in game.pieces}
 
-        self.assertFalse(game.process_move(notation), f"{notation} should be refused")
+        self.assertFalse(submit(game, notation), f"{notation} should be refused")
 
         self.assertEqual(board_snapshot(game), before, f"refused {notation} moved pieces")
         for piece, tiles in history.items():
@@ -87,46 +88,46 @@ class SuccessfulCastlingTest(CastlingTestCase):
 
     def test_zero_notation_castles_the_same_way(self):
         game = home()
-        self.assertTrue(game.process_move("0-0"))
+        self.assertTrue(submit(game, "0-0"))
         self.assertOccupied(game, "g1", "King", WHITE)
         self.assertOccupied(game, "f1", "Rook", WHITE)
 
         game = home()
-        self.assertTrue(game.process_move("0-0-0"))
+        self.assertTrue(submit(game, "0-0-0"))
         self.assertOccupied(game, "c1", "King", WHITE)
         self.assertOccupied(game, "d1", "Rook", WHITE)
 
     def test_the_other_rook_stays_put(self):
         game = home()
         far_rook = piece_at(game, "a1")
-        game.process_move("O-O")
+        submit(game, "O-O")
         self.assertIs(piece_at(game, "a1"), far_rook)
         self.assertEqual(len(far_rook.past_tiles), 1)
 
     def test_the_opponent_is_untouched(self):
         game = home()
         black = {sq: piece_at(game, sq) for sq in ("e8", "a8", "h8")}
-        game.process_move("O-O")
+        submit(game, "O-O")
         for square, piece in black.items():
             self.assertIs(piece_at(game, square), piece)
 
     def test_castling_records_one_move_for_king_and_rook(self):
         game = home()
         king, rook = piece_at(game, "e1"), piece_at(game, "h1")
-        game.process_move("O-O")
+        submit(game, "O-O")
         self.assertEqual(king.past_tiles, [square_tile(game, "e1"), square_tile(game, "e1")])
         self.assertEqual(rook.past_tiles, [square_tile(game, "h1"), square_tile(game, "h1")])
 
     def test_castling_captures_nothing(self):
         game = home()
         pieces = list(game.pieces)
-        game.process_move("O-O-O")
+        submit(game, "O-O-O")
         self.assertEqual(game.pieces, pieces)
         self.assertEqual(game.graveyard, [])
 
     def test_castling_does_not_change_whose_turn_it_is(self):
         game = home()
-        game.process_move("O-O")
+        submit(game, "O-O")
         self.assertEqual(game.current_player.color, WHITE)
 
     def test_castling_in_a_real_game(self):
@@ -154,7 +155,7 @@ class SuccessfulCastlingTest(CastlingTestCase):
     def test_castling_can_give_check(self):
         """The rook lands on f1 and checks a king on the f-file."""
         game = position("Ke1 Rh1", "Kf8")
-        self.assertTrue(game.process_move("O-O"))
+        self.assertTrue(submit(game, "O-O"))
         self.assertTrue(game.is_in_check(BLACK))
 
 

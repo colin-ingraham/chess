@@ -1,19 +1,20 @@
-"""``Game.parse_move`` and ``Game.process_move``.
+"""``Game.parse_move``, and the full notation pipeline through ``helpers.submit``.
 
 ``parse_move(token)`` resolves a ``TokenMove`` against the legal moves for the
 side to play and returns exactly one ``Move`` - or ``None`` when there are
 zero matches (illegal) or several (ambiguous).  Castling tokens come back as
 the string ``"kingside"`` / ``"queenside"``.  It never touches the board.
 
-``process_move(notation)`` is the full pipeline the game loop calls: tokenize,
+``submit(game, notation)`` is the full pipeline the game loop runs: tokenize,
 parse, then apply (or castle).  It returns ``True`` only when a move was made.
 Castling itself is covered in ``test_castling.py``.
 """
 
 import unittest
 
-from move import CAPTURE, Move
+from move import CAPTURE, CASTLE, Move
 from tests.helpers import (
+    submit,
     BLACK,
     WHITE,
     ChessTestCase,
@@ -83,14 +84,38 @@ class ParseMoveTest(ChessTestCase):
         """f3 is reachable by a knight and a pawn, but not by a bishop."""
         self.assertIsNone(parse(standard_game(), "Bf3"))
 
-    def test_castling_tokens_pass_straight_through(self):
-        game = standard_game()
-        self.assertEqual(parse(game, "O-O"), "kingside")
-        self.assertEqual(parse(game, "O-O-O"), "queenside")
+    def test_castling_tokens_resolve_to_castle_records(self):
+        game = position("Ke1 Ra1 Rh1", "Ke8")
+        for notation, king_to, rook_from, rook_to in (
+            ("O-O", "g1", "h1", "f1"),
+            ("O-O-O", "c1", "a1", "d1"),
+        ):
+            with self.subTest(notation=notation):
+                record = parse(game, notation)
+                self.assertEqual(record.kind, CASTLE)
+                self.assertEqual(
+                    (square_name(record.origin), square_name(record.destination),
+                     square_name(record.rook_origin), square_name(record.rook_destination)),
+                    ("e1", king_to, rook_from, rook_to),
+                )
 
-    def test_castling_is_not_validated_by_the_parser(self):
-        """Legality of a castle is ``Game.castle``'s job, not the parser's."""
-        self.assertEqual(parse(position("Ke1", "Ke8"), "O-O"), "kingside")
+    def test_castling_for_the_side_to_move(self):
+        game = position("Ke1", "Ke8 Rh8", turn=BLACK)
+        record = parse(game, "O-O")
+        self.assertEqual(square_name(record.destination), "g8")
+
+    def test_illegal_castling_gives_none(self):
+        """The parser asks ``Game.castle``, so a castle that isn't legal never
+        reaches ``apply_move``."""
+        self.assertIsNone(parse(standard_game(), "O-O"))       # pieces in the way
+        self.assertIsNone(parse(position("Ke1", "Ke8"), "O-O"))  # no rook
+
+    def test_parsing_a_castle_does_not_apply_it(self):
+        game = position("Ke1 Rh1", "Ke8")
+        parse(game, "O-O")
+        self.assertOccupied(game, "e1", "King", WHITE)
+        self.assertOccupied(game, "h1", "Rook", WHITE)
+        self.assertEqual(game.moves, [])
 
     def test_a_token_without_a_destination_or_castle_gives_none(self):
         from move import TokenMove
@@ -157,28 +182,28 @@ class ProcessMoveTest(ChessTestCase):
 
     def test_pawn_double_and_single_steps(self):
         game = standard_game()
-        self.assertTrue(game.process_move("e4"))
+        self.assertTrue(submit(game, "e4"))
         self.assertEmpty(game, "e2")
         self.assertOccupied(game, "e4", "Pawn", WHITE)
-        self.assertTrue(game.process_move("d3"))
+        self.assertTrue(submit(game, "d3"))
         self.assertOccupied(game, "d3", "Pawn", WHITE)
 
     def test_knight_development(self):
         game = standard_game()
-        self.assertTrue(game.process_move("Nf3"))
+        self.assertTrue(submit(game, "Nf3"))
         self.assertEmpty(game, "g1")
         self.assertOccupied(game, "f3", "Knight", WHITE)
 
-    def test_process_move_does_not_change_whose_turn_it_is(self):
+    def test_submitting_a_move_does_not_change_whose_turn_it_is(self):
         """Turn order belongs to the game loop."""
         game = standard_game()
-        game.process_move("e4")
+        submit(game, "e4")
         self.assertEqual(game.current_player.color, WHITE)
 
     def test_every_piece_letter_is_understood(self):
         game = position("Ke1 Qd4 Ra1 Bc1 Nb1", "Ke8")
         for notation in ("Qd7", "Ra5", "Bf4", "Nc3", "Ke2"):
-            self.assertTrue(game.process_move(notation), notation)
+            self.assertTrue(submit(game, notation), notation)
         self.assertOccupied(game, "d7", "Queen", WHITE)
         self.assertOccupied(game, "a5", "Rook", WHITE)
         self.assertOccupied(game, "f4", "Bishop", WHITE)
@@ -188,7 +213,7 @@ class ProcessMoveTest(ChessTestCase):
     def test_pawn_capture_with_file_notation(self):
         game = play(standard_game(), "e4", "d5")
         victim = piece_at(game, "d5")
-        self.assertTrue(game.process_move("exd5"))
+        self.assertTrue(submit(game, "exd5"))
         self.assertOccupied(game, "d5", "Pawn", WHITE)
         self.assertIn(victim, game.graveyard)
         self.assertNotIn(victim, game.pieces)
@@ -196,7 +221,7 @@ class ProcessMoveTest(ChessTestCase):
     def test_piece_capture_notation(self):
         game = play(standard_game(), "e4", "e5", "Nf3", "Nc6")
         victim = piece_at(game, "e5")
-        self.assertTrue(game.process_move("Nxe5"))
+        self.assertTrue(submit(game, "Nxe5"))
         self.assertOccupied(game, "e5", "Knight", WHITE)
         self.assertEqual(game.graveyard, [victim])
 
@@ -208,7 +233,7 @@ class ProcessMoveTest(ChessTestCase):
 
     def test_check_and_mate_suffixes_are_accepted(self):
         game = play(standard_game(), "f3", "e5", "g4")
-        self.assertTrue(game.process_move("Qh4#"))
+        self.assertTrue(submit(game, "Qh4#"))
         self.assertCheckmate(game, WHITE)
 
     def test_a_short_game_plays_through(self):
@@ -221,7 +246,7 @@ class ProcessMoveTest(ChessTestCase):
     def test_notation_that_does_not_tokenize_is_rejected(self):
         game = standard_game()
         for notation in ("", "hello", "e9", "Pe4", "e4 "):
-            self.assertFalse(game.process_move(notation), notation)
+            self.assertFalse(submit(game, notation), notation)
 
 
 class RejectedMovesTest(ChessTestCase):
@@ -230,7 +255,7 @@ class RejectedMovesTest(ChessTestCase):
         pieces = list(game.pieces)
         history = {piece: list(piece.past_tiles) for piece in game.pieces}
 
-        self.assertFalse(game.process_move(notation), f"{notation} should be rejected")
+        self.assertFalse(submit(game, notation), f"{notation} should be rejected")
 
         self.assertEqual(board_snapshot(game), before, f"{notation} disturbed the board")
         self.assertEqual(game.pieces, pieces)
@@ -255,12 +280,12 @@ class RejectedMovesTest(ChessTestCase):
 
     def test_the_pinned_piece_may_still_move_along_the_pin(self):
         game = position("Ke1 Re2", "Kh8 Re8")
-        self.assertTrue(game.process_move("Re5"))
+        self.assertTrue(submit(game, "Re5"))
         self.assertOccupied(game, "e5", "Rook", WHITE)
 
     def test_the_pinned_piece_may_capture_the_pinner(self):
         game = position("Ke1 Re2", "Kh8 Re8")
-        self.assertTrue(game.process_move("Rxe8"))
+        self.assertTrue(submit(game, "Rxe8"))
         self.assertOccupied(game, "e8", "Rook", WHITE)
 
     def test_the_king_cannot_walk_into_check(self):
@@ -279,12 +304,12 @@ class RejectedMovesTest(ChessTestCase):
 
     def test_a_rejected_move_leaves_the_piece_where_it_was(self):
         game = position("Ke1 Ne2", "Kh8 Re8")
-        game.process_move("Nc3")
+        submit(game, "Nc3")
         self.assertIs(piece_at(game, "e2").tile, square_tile(game, "e2"))
 
 
 class CheckEvasionThroughTheParserTest(ChessTestCase):
-    """Getting out of check has to go through ``process_move`` like any other move."""
+    """Getting out of check has to go through ``submit`` like any other move."""
 
     def setUp(self):
         # Rook on e8 checks the White king down the open e-file.
@@ -292,19 +317,19 @@ class CheckEvasionThroughTheParserTest(ChessTestCase):
         self.assertTrue(self.game.is_in_check(WHITE))
 
     def test_stepping_out_of_the_line_is_accepted(self):
-        self.assertTrue(self.game.process_move("Kd1"))
+        self.assertTrue(submit(self.game, "Kd1"))
         self.assertFalse(self.game.is_in_check(WHITE))
 
     def test_interposing_is_accepted(self):
-        self.assertTrue(self.game.process_move("Ne3"))
+        self.assertTrue(submit(self.game, "Ne3"))
         self.assertFalse(self.game.is_in_check(WHITE))
 
     def test_capturing_the_checker_is_accepted(self):
-        self.assertTrue(self.game.process_move("Bxe8"))
+        self.assertTrue(submit(self.game, "Bxe8"))
         self.assertFalse(self.game.is_in_check(WHITE))
 
     def test_an_unrelated_move_is_rejected(self):
-        self.assertFalse(self.game.process_move("Rh5"))
+        self.assertFalse(submit(self.game, "Rh5"))
         self.assertTrue(self.game.is_in_check(WHITE))
 
 

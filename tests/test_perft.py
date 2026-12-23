@@ -10,9 +10,9 @@ Reference counts are from the Chess Programming Wiki "Perft Results" tables
 its promotion test set.  Each position lists more depths than are run, so deeper
 checks only need a different depth setting.
 
-Castling is not part of ``generate_legal_moves`` - it goes through
-``Game.castle`` - so at every node the walk also tries ``castle("kingside")`` and
-``castle("queenside")`` and takes the applied record back with ``undo_move``.
+``generate_legal_moves`` includes castling (built by ``Game.castle``), so the
+walk needs nothing beyond it: kiwipete and position 4 exercise castling on both
+wings, and a castle counted twice or missed shows up as a wrong total.
 
 By default the fast depths run (a few seconds in total).  Set the environment
 variable ``CHESS_PERFT_DEEP=1`` to also run the deep depths (about a minute):
@@ -119,15 +119,8 @@ def other(color):
 
 
 def legal_moves(game, color):
-    """Every legal move for ``color``: ``generate_legal_moves`` plus any castling."""
-    moves = list(game.generate_legal_moves(color))
-    set_turn(game, color)  # castle() reads the side to move from current_player
-    for side in ("kingside", "queenside"):
-        if game.castle(side):
-            record = game.moves[-1]
-            game.undo_move(record)
-            moves.append(record)
-    return moves
+    """Every legal move for ``color``, castling included."""
+    return list(game.generate_legal_moves(color))
 
 
 def perft(game, color, depth):
