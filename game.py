@@ -10,9 +10,10 @@ FIFTY_MOVE_LIMIT = 100  # Half-moves without a capture or pawn move before the 5
 REPETITION_LIMIT = 3    # Occurrences of the same position for a threefold repetition draw
 
 class Game:
-    def __init__(self, player1, player2):
+    def __init__(self, player1, player2, show_board=True):
         self.player1 = player1
         self.player2 = player2
+        self.show_board = show_board
         self.current_player = self.player1
         self.game_over = False
         self.board = Board()
@@ -26,7 +27,8 @@ class Game:
 
 
     def start_game(self):
-        self.board.print_board(self.graveyard, self.player1, self.player2)
+        if self.show_board:
+            self.board.print_board(self.graveyard, self.player1, self.player2)
         state = self.make_state()
         self.state_freq[state] += 1
         self.game_loop()
@@ -64,8 +66,9 @@ class Game:
 
             if move:
                 if self.process_move(move):
-                    time.sleep(0.25)
-                    self.board.print_board(self.graveyard, self.player1, self.player2)
+                    if self.show_board:
+                        time.sleep(0.25)
+                        self.board.print_board(self.graveyard, self.player1, self.player2)
                     self.current_player = self.player1 if self.player1 != self.current_player else self.player2
                     self.state_freq[self.make_state()] += 1
             else:

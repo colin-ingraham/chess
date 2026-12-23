@@ -4,7 +4,7 @@ from bot import *
 import random
 print("Welcome to pyChess v1.0!")
 
-q = input("Choose your opponent!\n(1) 2-Player Mode \n(2) Random Move Bot (B) \n(3) Maximus (MiniMax Bot) \nInput :: ")
+q = input("Choose your opponent!\n(1) 2-Player Mode \n(2) Random Move Bot \n(3) Maximus (MiniMax Bot) \nInput :: ")
 if q == "2":
     player = random.choice([1, 2])
     if player == 1:

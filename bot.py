@@ -17,7 +17,7 @@ class RandomMoveBot(Bot):
         return choice
 
 class Maximus(Bot): # MiniMax algorithm bot, rendition 1. 
-    def __init__(self, name, color, depth):
+    def __init__(self, name, color, depth=3):
         super().__init__(name, color)
         self.depth = depth
 
