@@ -35,9 +35,9 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
         reason, winner = game.is_game_over(moves, color)
         if reason == "Checkmate":
             if winner.color == topcolor:
-                return 99999, None
+                return 99999 - depth, None
             else:
-                return -99999, None
+                return -99999 + depth, None
         if reason and not winner: # Draw
             return 0, None
 
