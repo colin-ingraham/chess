@@ -22,11 +22,11 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
         self.depth = depth
 
     def choose_move(self, game):
-        score, move = self.minimax(self.color, self.color, game, 0)
+        score, move = self.minimax(self.color, self.color, game, 0, -10000000, 10000000)
         print(f"(Maximus): Choosing move {move} with score {score}")
         return move
 
-    def minimax(self, topcolor, color, game, depth): 
+    def minimax(self, topcolor, color, game, depth, alpha, beta): 
         # Glance at legal moves for color
         if depth == self.depth:
             return self.calculate_score(game, topcolor), None
@@ -48,7 +48,7 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
         best_moves = []
         for m in moves:
             game.apply_move(m)
-            score, move = self.minimax(topcolor, game.enemy_color(color), game, depth + 1)
+            score, move = self.minimax(topcolor, game.enemy_color(color), game, depth + 1, alpha, beta)
             game.undo_move(m)
             if topcolor == color:
                 if score > best_score:
@@ -56,12 +56,18 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
                     best_moves = [m]
                 elif score == best_score:
                     best_moves.append(m)
+                alpha = max(alpha, score)
+                if beta <= alpha:
+                    break
             else:
                 if score < best_score:
                     best_score = score
                     best_moves = [m]
                 elif score == best_score:
                     best_moves.append(m)
+                beta = min(beta, score)
+                if beta <= alpha:
+                    break
         
         return best_score, random.choice(best_moves)
 
