@@ -25,7 +25,8 @@ from tests.helpers import (
 )
 
 INF = 10_000_000
-MATE = 99999
+MATE = 99999   # mate found at search depth d scores MATE - d
+PAWN, ROOK, QUEEN = 100, 500, 900  # centipawns
 
 # A spread of small positions: material to win, material to lose, quiet play.
 POSITIONS = {
@@ -118,14 +119,13 @@ class PruningCorrectnessTest(ChessTestCase):
                 full, _ = search(FullMinimax("Ref", WHITE, depth=depth), standard_game())
                 self.assertEqual(pruned, full)
 
-    @unittest.expectedFailure
     def test_takes_the_free_queen_at_depth_three(self):
-        """KNOWN BUG: pruned moves join the random tie-break (see the next test).
+        """Regression: a cut-off move must never tie the best move.
 
-        Rxd5 is searched first and sets alpha to 9.  For a3, Black's first
-        reply scores 9, so the search cuts off and reports 9: a bound, not a3's
-        real value of 0.  That ties Rxd5, a3 joins ``best_moves``, and
-        ``random.choice`` sometimes plays it.
+        Rxd5 is searched first and sets alpha to a queen.  For a3, Black's
+        first reply also scores a queen, so the search cuts off and reports
+        that: a bound, not a3's real value of 0.  When ties were collected and
+        picked at random, a3 was sometimes played.
         """
         game, turn = build("hanging queen")
         for seed in range(15):
@@ -133,16 +133,11 @@ class PruningCorrectnessTest(ChessTestCase):
             score, m = search(Maximus("Max", turn, depth=3), game)
             self.assertEqual(squares_of(m), ("d1", "d5"), f"seed {seed}: played {m!r}")
 
-    @unittest.expectedFailure
     def test_chosen_move_really_has_the_reported_score(self):
-        """KNOWN BUG: the move picked must be one of the truly best moves.
+        """The move picked must be one of the truly best moves.
 
-        With pruning, a move that is cut off returns a bound, not its value.
-        If that bound ties the best score so far, the move must not join the
-        list of best moves that the bot picks from at random.  Fix: add a move
-        to ``best_moves`` on a tie only while the window is still open
-        (``score < beta`` at a max node, ``score > alpha`` at a min node, using
-        the window the node started with), or drop the random tie-break.
+        With pruning, a move that is cut off returns a bound, not its value,
+        so only a strictly better score may replace the best move.
         """
         for name in POSITIONS:
             for depth in (2, 3):
@@ -223,7 +218,7 @@ class TacticsTest(ChessTestCase):
         # Rd8 attacks Qd4; Qxd8+ is free, and anything else must leave the d-file.
         game = position("Kg1 Qd4 g2", "Kg8 Rd8 g7")
         score, _ = search(Maximus("Max", WHITE, depth=2), game)
-        self.assertEqual(score, 5)
+        self.assertEqual(score, ROOK)
 
     def queen_up(self):
         """Kc7 Qd4 vs Ka8, with Black's queen in the graveyard.
@@ -249,10 +244,11 @@ class TacticsTest(ChessTestCase):
 
     @unittest.expectedFailure
     def test_avoids_stalemating_when_ahead_at_depth_one(self):
-        """KNOWN BUG: same root cause as ``test_sees_being_mated_on_the_last_ply``.
+        """KNOWN BUG: stalemate is not detected on the last ply.
 
-        A position on the last ply is scored on material without asking
-        whether the game is over, so at depth 1 stalemate scores +9 too.
+        To keep the leaves cheap, the last ply only looks for mate (and only
+        when in check).  A stalemate there is scored on material, so at depth 1
+        stalemating a lone king scores +900 instead of 0.
         """
         game = self.queen_up()
         stalemate = next(
@@ -263,30 +259,26 @@ class TacticsTest(ChessTestCase):
     def test_finds_mate_in_one_at_depth_three(self):
         game = position("Kg1 Ra1 f2 g2 h2", "Kg8 f7 g7 h7")
         score, m = search(Maximus("Max", WHITE, depth=3), game)
-        self.assertEqual(score, MATE)
+        self.assertEqual(score, MATE - 1)
 
     @unittest.expectedFailure
     def test_sees_being_mated_on_the_last_ply(self):
-        """KNOWN BUG: the horizon check runs before the game-over check.
+        """KNOWN BUG: the mate found on the last ply is not returned.
 
-        At ``depth == self.depth`` the search returns material without asking
-        whether the side to move is mated.  At depth 2 the last ply is the
-        opponent's reply, so a move that allows mate in one scores 0, not -MATE.
+        At ``depth == self.depth`` the search does find the mate, but the line
+        calls ``self.mate_score(...)`` without ``return``, so the position is
+        scored on material: a move that allows mate in one scores 0.
         """
         game = position("Kg1 f2 g2 h2 Nb1", "Kg8 Re8 f7 g7 h7")
         knight_move = next(
             m for m in game.generate_legal_moves(WHITE) if squares_of(m) == ("b1", "c3")
         )
         values = true_values(game, WHITE, 2)
-        self.assertEqual(values[knight_move.key()], -MATE)
+        self.assertEqual(values[knight_move.key()], -MATE + 2)
 
-    @unittest.expectedFailure
     def test_prefers_the_faster_mate(self):
-        """KNOWN BUG: every mate scores the same, whatever its distance.
-
-        With a mate in one on the board, a depth-4 search also sees mates in
-        two, all worth MATE, and picks among them at random.  Scoring a mate
-        as ``MATE - depth`` would make the quickest one strictly best.
+        """With a mate in one on the board, a depth-4 search also sees mates in
+        two.  Scoring a mate as ``MATE - depth`` makes the quickest one best.
         """
         game = position("Kg1 Ra1 f2 g2 h2", "Kg8 f7 g7 h7")
         picks = set()
@@ -318,10 +310,10 @@ class SearchIsolationTest(ChessTestCase):
     def test_score_is_from_the_bots_point_of_view(self):
         game, _ = build("hanging queen")
         white_score, _ = search(Maximus("W", WHITE, depth=1), game)
-        self.assertEqual(white_score, 9)
+        self.assertEqual(white_score, QUEEN)
         game = position("Ke1 Qd4 a2", "Ke8 Rd8 h7", turn=BLACK)
         black_score, _ = search(Maximus("B", BLACK, depth=1), game)
-        self.assertEqual(black_score, 9)
+        self.assertEqual(black_score, QUEEN)
 
 
 if __name__ == "__main__":

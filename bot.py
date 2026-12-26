@@ -27,25 +27,24 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
         return move
 
     def minimax(self, topcolor, color, game, depth, alpha, beta): 
-        # Glance at legal moves for color
         if depth == self.depth:
+            if game.is_in_check(color) and not game.generate_legal_moves(color):
+                self.mate_score(color, topcolor, depth)
             return self.calculate_score(game, topcolor), None
         
         moves = game.generate_legal_moves(color)
-        reason, winner = game.is_game_over(moves, color)
-        if reason == "Checkmate":
-            if winner.color == topcolor:
-                return 99999 - depth, None
-            else:
-                return -99999 + depth, None
-        if reason and not winner: # Draw
-            return 0, None
-
+        if not moves:
+            if game.is_in_check(color):
+                return self.mate_score(color, topcolor, depth), None
+            return 0, None # Stalemate
+        if depth == 0:
+            random.shuffle(moves)
+        moves = self.prioritize_captures(game, moves)
         if topcolor == color:
             best_score = -100000
         else:
             best_score = 100000
-        best_moves = []
+        best_move = None
         for m in moves:
             game.apply_move(m)
             score, move = self.minimax(topcolor, game.enemy_color(color), game, depth + 1, alpha, beta)
@@ -53,29 +52,30 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
             if topcolor == color:
                 if score > best_score:
                     best_score = score
-                    best_moves = [m]
-                elif score == best_score:
-                    best_moves.append(m)
+                    best_move = m
                 alpha = max(alpha, score)
                 if beta <= alpha:
                     break
             else:
                 if score < best_score:
                     best_score = score
-                    best_moves = [m]
-                elif score == best_score:
-                    best_moves.append(m)
+                    best_move = m
                 beta = min(beta, score)
                 if beta <= alpha:
                     break
         
-        return best_score, random.choice(best_moves)
+        return best_score, best_move
+
+    def mate_score(self, mated_color, topcolor, depth):
+        if mated_color == topcolor:
+            return -99999 + depth
+        return 99999 - depth
 
     def calculate_score(self, game, topcolor):
         return self.piece_value(game, topcolor)
 
     def piece_value(self, game, topcolor):
-        scores = {"Pawn": 1, "Knight": 3, "Bishop": 3, "Rook": 5, "Queen": 9}
+        scores = {"Pawn": 100, "Knight": 320, "Bishop": 330, "Rook": 500, "Queen": 900}
         w_score = 0
         b_score = 0
         for piece in game.graveyard:
@@ -87,4 +87,14 @@ class Maximus(Bot): # MiniMax algorithm bot, rendition 1.
             return b_score - w_score
         else:
             return w_score - b_score
-        
+
+    def prioritize_captures(self, game, moves):
+        ret = []
+        quiets = []
+        for m in moves:
+            if m.destination.piece is not None or m.kind == "EN_PASSANT":
+                ret.append(m)
+            else:
+                quiets.append(m)
+        return ret + quiets
+                
